@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 310" width="1040" height="310" role="img" aria-label="Architecture and Dual-Layer Safety Guard">
+  <defs>
+    <linearGradient id="cardBg" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#131c2e"/>
+      <stop offset="100%" stop-color="#0d1322"/>
+    </linearGradient>
+    <marker id="arrowGold" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#f59e0b"/>
+    </marker>
+    <marker id="arrowCyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8"/>
+    </marker>
+  </defs>
+
+  <rect width="1040" height="310" rx="18" fill="#080d18" stroke="#1e293b" stroke-width="1.5"/>
+
+  <!-- Header label -->
+  <text x="28" y="34" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif" font-size="13" font-weight="700" letter-spacing="1" fill="#94a3b8">
+    SECURITY ARCHITECTURE &amp; DUAL 0 V-BUCKS GUARD · 安全架构与双重 0 V 币防扣守卫
+  </text>
+
+  <!-- Box 1: Side Panel UI -->
+  <g transform="translate(26, 56)">
+    <rect width="215" height="224" rx="14" fill="url(#cardBg)" stroke="#38bdf8" stroke-opacity="0.45" stroke-width="1.5"/>
+    <rect x="14" y="14" width="96" height="22" rx="11" fill="#38bdf8" fill-opacity="0.16"/>
+    <text x="26" y="29" font-family="-apple-system, sans-serif" font-size="11" font-weight="700" fill="#7dd3fc">SIDE PANEL UI</text>
+    <text x="14" y="60" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="15" font-weight="700" fill="#f8fafc">MV3 Extension Panel</text>
+    <text x="14" y="80" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="11.5" fill="#94a3b8">extension/panel.*</text>
+
+    <g transform="translate(14, 102)" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="11.5" fill="#cbd5e1">
+      <text y="0">• 中文 / EN Bilingual UI</text>
+      <text y="22">• Live Thumbnail Grid</text>
+      <text y="44">• Dry Run Preview Mode</text>
+      <text y="66">• Concurrency &amp; Delay</text>
+      <text y="88">• Instant Stop (Esc)</text>
+    </g>
+  </g>
+
+  <!-- Arrow 1 -> 2 -->
+  <line x1="244" y1="168" x2="282" y2="168" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrowCyan)"/>
+
+  <!-- Box 2: Rust Core / WASM -->
+  <g transform="translate(286, 56)">
+    <rect width="265" height="224" rx="14" fill="url(#cardBg)" stroke="#f97316" stroke-opacity="0.6" stroke-width="1.8"/>
+    <rect x="14" y="14" width="136" height="22" rx="11" fill="#f97316" fill-opacity="0.18"/>
+    <text x="26" y="29" font-family="-apple-system, sans-serif" font-size="11" font-weight="700" fill="#fdba74">GUARD #1 · RUST/WASM</text>
+    <text x="14" y="60" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="15" font-weight="700" fill="#fff7ed">fortnite-pirate-core</text>
+    <text x="14" y="80" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="11.5" fill="#94a3b8">crates/core + crates/wasm</text>
+
+    <g transform="translate(14, 102)" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="11.5" fill="#cbd5e1">
+      <text y="0">• Turbo-Stream (.data) Decoder</text>
+      <text y="22">• Pirate Token Verification</text>
+      <text y="44">• Bundles-First Scheduler</text>
+      <text y="66" fill="#4ade80" font-weight="600">• Hardcoded expectedTotalPrice=0</text>
+      <text y="88" fill="#fbbf24" font-weight="600">• V-Bucks Balance Circuit Breaker</text>
+    </g>
+  </g>
+
+  <!-- Arrow 2 -> 3 -->
+  <line x1="554" y1="168" x2="592" y2="168" stroke="#f59e0b" stroke-width="2" marker-end="url(#arrowGold)"/>
+
+  <!-- Box 3: Same-Origin Content Bridge -->
+  <g transform="translate(596, 56)">
+    <rect width="212" height="224" rx="14" fill="url(#cardBg)" stroke="#22c55e" stroke-opacity="0.55" stroke-width="1.6"/>
+    <rect x="14" y="14" width="132" height="22" rx="11" fill="#22c55e" fill-opacity="0.16"/>
+    <text x="26" y="29" font-family="-apple-system, sans-serif" font-size="11" font-weight="700" fill="#86efac">GUARD #2 · BRIDGE</text>
+    <text x="14" y="60" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="15" font-weight="700" fill="#f0fdf4">content.js (~60 LoC)</text>
+    <text x="14" y="80" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="11.5" fill="#94a3b8">Isolated World Bridge</text>
+
+    <g transform="translate(14, 102)" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="11.5" fill="#cbd5e1">
+      <text y="0">• Exact 4-Path Whitelist</text>
+      <text y="22">• Re-verifies Price === "0"</text>
+      <text y="44">• Blocks Extra Form Keys</text>
+      <text y="66">• Same-Origin fetch Only</text>
+      <text y="88">• Zero Password Access</text>
+    </g>
+  </g>
+
+  <!-- Arrow 3 -> 4 -->
+  <line x1="811" y1="168" x2="849" y2="168" stroke="#f59e0b" stroke-width="2" marker-end="url(#arrowGold)"/>
+
+  <!-- Box 4: Fortnite Web Shop -->
+  <g transform="translate(853, 56)">
+    <rect width="161" height="224" rx="14" fill="url(#cardBg)" stroke="#a855f7" stroke-opacity="0.5" stroke-width="1.5"/>
+    <rect x="14" y="14" width="110" height="22" rx="11" fill="#a855f7" fill-opacity="0.18"/>
+    <text x="24" y="29" font-family="-apple-system, sans-serif" font-size="11" font-weight="700" fill="#d8b4fe">OFFICIAL WEB</text>
+    <text x="14" y="60" font-family="-apple-system, sans-serif" font-size="14.5" font-weight="700" fill="#f8fafc">fortnite.com</text>
+    <text x="14" y="80" font-family="-apple-system, sans-serif" font-size="11" fill="#94a3b8">Your Browser Session</text>
+
+    <g transform="translate(14, 104)" font-family="ui-monospace, Menlo, monospace" font-size="10" fill="#93c5fd">
+      <text y="0">GET item-shop.data</text>
+      <text y="22">GET csrf-token.data</text>
+      <text y="44">GET get-profile.data</text>
+      <text y="66" fill="#fde68a">POST purchase.data</text>
+      <text y="92" font-family="-apple-system, sans-serif" font-size="10.5" fill="#94a3b8">Server rejects non-0</text>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,46 @@
+name: CI & WASM Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test-and-build:
+    name: Rust Unit Tests & WASM Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust stable + wasm32 target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Cache Cargo registry & target
+        uses: Swatinem/rust-cache@v2
+
+      - name: Run workspace unit tests
+        run: cargo test --workspace --locked
+
+      - name: Build release WASM binary
+        run: cargo build -p fortnite-pirate-wasm --release --target wasm32-unknown-unknown --locked
+
+      - name: Install wasm-bindgen-cli (0.2.130)
+        run: |
+          curl -sSL "https://github.com/rustwasm/wasm-bindgen/releases/download/0.2.130/wasm-bindgen-0.2.130-x86_64-unknown-linux-musl.tar.gz" | tar -xz -C /tmp
+          sudo mv /tmp/wasm-bindgen-0.2.130-x86_64-unknown-linux-musl/wasm-bindgen /usr/local/bin/wasm-bindgen
+          wasm-bindgen --version
+
+      - name: Generate extension WASM bindings & zip artifact
+        run: |
+          wasm-bindgen --target web --no-typescript --out-dir extension/pkg target/wasm32-unknown-unknown/release/fortnite_pirate_wasm.wasm
+          cd extension && zip -r ../fortnite-pirate-token-claimer-extension.zip .
+
+      - name: Upload extension artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: fortnite-pirate-token-claimer-extension
+          path: fortnite-pirate-token-claimer-extension.zip
