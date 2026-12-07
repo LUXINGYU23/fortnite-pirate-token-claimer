@@ -8,259 +8,284 @@ import init, {
 const SHOP_URL = 'https://www.fortnite.com/item-shop';
 const $ = (id) => document.getElementById(id);
 
-const I18N = {
+const urlParams = new URLSearchParams(location.search);
+const isModalMode = urlParams.get('mode') === 'modal';
+const channelToken = location.hash ? location.hash.slice(1) : '';
+if (isModalMode) {
+  document.body.classList.add('is-modal');
+}
+
+const CAT_LABELS = {
   zh: {
-    brandSub: '纯开源 · 固定 0 V 币安全领取',
-    connChecking: '检测商城页连接…',
-    connConnected: '已连接 www.fortnite.com 同源桥接',
-    connNoTab: '未检测到打开的 fortnite.com 商城页',
-    connNeedReload: '商城页在安装扩展前打开，需刷新建立连接',
-    openShop: '打开商城',
-    reloadTab: '刷新连接',
-    readyLabel: '当前可免费领取',
-    itemsUnit: '件商品',
-    tokenChecking: '检测中',
-    tokenActive: '海盗代币生效',
-    tokenNone: '无生效代币',
-    tokenSignedOut: '未登录',
-    statBundles: '捆绑包',
-    statSingles: '单品',
-    statJamTracks: '唱片',
-    statOwned: '已拥有',
-    scannedPrefix: '已扫描：',
-    jamTag: '曲',
-    jamTagFull: '唱片',
-    concurrencyLabel: '并发数',
-    delayLabel: '请求间隔',
-    claimAll: '一键领取全部免费商品',
-    dryRun: 'Dry Run',
-    stop: '停止',
-    summaryTitle: '本次执行报告',
-    reloadShopView: '刷新商城页查看',
-    itemsTitle: '待领清单（捆绑包优先）',
-    auditSummary: '接口白名单与安全说明',
-    auditDesc:
-      '解析、排期与 V 币余额校验均在本地 Rust/WASM 中运行。页面桥接脚本仅放行以下 4 个 www.fortnite.com 同源路径，并硬编码校验 expectedTotalPrice=0。',
-    guardOpenShop: '请先在浏览器打开并登录 fortnite.com/item-shop',
-    guardReload: '点击上方「刷新连接」即可连接商城页',
-    guardSignedOut: '未登录状态，已锁定领取按钮',
-    guardNoToken: '未检测到生效代币，已锁定领取按钮',
-    guardReady: (bal) => `海盗代币生效 · 当前余额 ${bal}（硬编码 0 V 币下单）`,
-    guardStart: (bal) => `V 币防扣守卫：初始余额 ${bal} V-Bucks`,
-    guardSafe: (bal) => `V 币零消耗确认 · 当前余额 ${bal} V-Bucks`,
-    guardAlert: (s, e) => `安全熔断警报：V 币余额 ${s} → ${e}！`,
-    guardErr: '读取商城出错，未执行任何购买操作',
-    noticeSignInTitle: '尚未登录 Epic 账号',
-    noticeSignInBody: '请先在 fortnite.com 网页商城登录带有海盗代币的账号，再点右上角 ↻ 刷新。',
-    noticeNoTokenTitle: '未检测到生效中的海盗代币',
-    noticeNoTokenBody: '当前账号商城仍显示正常付费价格，为确保安全不会发送任何购买请求。',
-    noticeAllDoneTitle: '今日商城已全部领完',
-    noticeAllDoneBody: '当前货架所有可免费领取的商品都已在你的仓库中，等下次商城轮换再回来即可。',
-    bundleTag: '包',
-    bundleTagFull: '捆绑包',
-    pending: '待处理',
-    working: '领取中…',
-    claimed: (g) => (g > 0 ? `已领 +${g}` : '已领取'),
-    viaBundle: '随包入库',
-    alreadyOwned: '已拥有',
-    failed: '跳过',
-    totalMeta: (n) => `共 ${n} 项`,
-    notCoveredSummary: (n) => `代币未覆盖的商品（${n} 件）`,
-    realMoney: '现金直购包',
-    failedSummary: (n) => `查看 ${n} 件跳过/失败原因`,
-    stopping: '正在等待当前请求结束后停止…',
-    dryRunRunning: '正在执行 Dry Run 预览…',
-    engineStarting: '正在启动 Rust/WASM 引擎…',
-    dryRunDone: 'Dry Run 预览完成（零请求下单）',
-    runDone: '全部处理完成',
-    runAborted: '任务中止',
-    toastClaimed: (t) => `✓ 已领取：${t}`,
+    bundles: '捆绑包',
+    sidekicks: '伙伴',
+    outfits: '皮肤',
+    emotes: '表情',
+    pickaxes: '镐子',
+    backBlings: '背饰',
+    gliders: '滑翔伞',
+    wraps: '枪皮涂装',
+    jamTracks: '唱片',
+    instruments: '乐器',
+    carCosmetics: '载具配件',
+    kicks: '球鞋',
+    other: '其他',
   },
   en: {
-    brandSub: 'Open Source · 0 V-Bucks Safety Guard',
-    connChecking: 'Checking Item Shop tab…',
-    connConnected: 'Connected to www.fortnite.com (same-origin)',
+    bundles: 'Bundles',
+    sidekicks: 'Sidekicks',
+    outfits: 'Outfits',
+    emotes: 'Emotes',
+    pickaxes: 'Pickaxes',
+    backBlings: 'Back Blings',
+    gliders: 'Gliders',
+    wraps: 'Wraps',
+    jamTracks: 'Jam Tracks',
+    instruments: 'Instruments',
+    carCosmetics: 'Car cosmetics',
+    kicks: 'Kicks',
+    other: 'Other',
+  },
+};
+
+const I18N = {
+  zh: {
+    connChecking: '检测商城连接…',
+    connConnected: '已连接 www.fortnite.com',
+    connNoTab: '未打开 fortnite.com 商城页',
+    connNeedReload: '需刷新商城页以建立连接',
+    concurrencyLabel: '并发数',
+    delayLabel: '请求间隔',
+    dryRunBtn: 'Dry Run 预览',
+    auditSummary: '接口白名单与安全说明',
+    openShop: '打开 fortnite.com 商城',
+    reloadTab: '刷新商城页以连接',
+    retry: '重新扫描',
+    chooseWhat: '选择要领取的分类',
+    selectAll: '全选',
+    selectNone: '清空',
+    safetyDesc: '绝不消耗 V 币。每笔请求固定以 0 V 币提交，若余额变动将立即熔断中止。',
+    skipNextTime: '下次跳过选择页直接领取',
+    cancel: '取消',
+    stop: '停止',
+    saveList: '保存清单',
+    tryAgain: '重试剩余',
+    backPicker: '返回分类',
+    done: '完成',
+    freeHeadline: (n) => `${n} 件免费商品`,
+    aboutValue: (v) => `约价值 ${v.toLocaleString()} V 币`,
+    claimCount: (n) => `领取 ${n} 件商品`,
+    balanceLabel: (b) => `余额: ${b != null ? b.toLocaleString() : '-'} V-Bucks`,
+    scanningTitle: '正在扫描商城…',
+    scanningSub: '并行读取主商城、完整唱片目录与分类子页…',
+    signInTitle: '请先登录',
+    signInSub: '请先在 fortnite.com 登录带有海盗代币的 Epic 账号，然后点击刷新。',
+    noTokenTitle: '未检测到海盗代币',
+    noTokenSub: '当前账号商城仍显示付费价格，为确保安全不会执行任何购买。',
+    allOwnedTitle: '今日已全部拥有',
+    allOwnedSub: '当前商城（含完整唱片目录）所有可免费领取的商品都已在你的仓库中！',
+    theaterClaiming: 'CLAIM ALL',
+    theaterVictory: 'ALL YOURS',
+    theaterStopped: '已停止',
+    theaterDryRun: 'DRY RUN 预览',
+    stopping: '正在等待当前请求结束后停止…',
+    victorySub: (cosmetics, dur) => `共 ${cosmetics.toLocaleString()} 件饰品已入库，耗时 ${dur}`,
+    stoppedSub: (got) => `停止前已成功获取 ${got} 件商品。`,
+    dryRunSub: (n) => `Dry Run 完成，共规划 ${n} 件免费商品（未发送任何购买请求）。`,
+    chipBalanceOk: (b) => `✓ V 币零消耗: ${b.toLocaleString()}`,
+    chipBalanceBad: (s, e) => `! V 币变动: ${s} → ${e}`,
+    chipValue: (v) => `约价值 ${v.toLocaleString()} V 币`,
+    chipClaims: (n) => `${n} 次领取`,
+    chipBundles: (n) => `${n} 件随捆绑包入库`,
+    chipFailed: (n) => `${n} 件跳过/失败`,
+    notCoveredSummary: (n) => `${n} 件商品不在海盗代币覆盖范围内`,
+    failedSummary: (n) => `查看 ${n} 件跳过/失败原因`,
+    realMoney: '现金直购包',
+  },
+  en: {
+    connChecking: 'Checking shop…',
+    connConnected: 'Connected to www.fortnite.com',
     connNoTab: 'No fortnite.com Item Shop tab open',
-    connNeedReload: 'Shop tab opened before extension — reload to connect',
-    openShop: 'Open Shop',
-    reloadTab: 'Reload Tab',
-    readyLabel: 'Free Items Ready',
-    itemsUnit: 'items',
-    tokenChecking: 'Checking',
-    tokenActive: 'Token Active',
-    tokenNone: 'No Token',
-    tokenSignedOut: 'Signed Out',
-    statBundles: 'Bundles',
-    statSingles: 'Singles',
-    statJamTracks: 'Jam Tracks',
-    statOwned: 'Owned',
-    scannedPrefix: 'Scanned:',
-    jamTag: 'JAM',
-    jamTagFull: 'Jam Track',
+    connNeedReload: 'Reload Item Shop tab to connect',
     concurrencyLabel: 'Concurrency',
     delayLabel: 'Request Delay',
-    claimAll: 'Claim All Free Items',
-    dryRun: 'Dry Run',
-    stop: 'Stop',
-    summaryTitle: 'Run Summary',
-    reloadShopView: 'Reload Shop Tab',
-    itemsTitle: 'Queue (Bundles First)',
+    dryRunBtn: 'Dry Run Preview',
     auditSummary: 'Endpoint Whitelist & Safety',
-    auditDesc:
-      'Turbo-Stream decoding, bundle-first scheduling, and V-Bucks balance checks run locally in Rust/WASM. The page bridge only allows the 4 same-origin www.fortnite.com paths below and enforces expectedTotalPrice=0.',
-    guardOpenShop: 'Open and sign in to fortnite.com/item-shop first',
-    guardReload: 'Click "Reload Tab" above to attach the same-origin bridge',
-    guardSignedOut: 'Signed out — claiming locked',
-    guardNoToken: 'No active Pirate Token — claiming locked',
-    guardReady: (bal) => `Token active · Balance ${bal} (hardcoded 0 V-Bucks guard)`,
-    guardStart: (bal) => `V-Bucks Guard: initial balance ${bal} V-Bucks`,
-    guardSafe: (bal) => `V-Bucks untouched · ${bal} V-Bucks`,
-    guardAlert: (s, e) => `SAFETY ABORT: V-Bucks changed ${s} → ${e}!`,
-    guardErr: 'Shop read failed — zero purchases attempted',
-    noticeSignInTitle: 'Sign in required',
-    noticeSignInBody: 'Sign in on fortnite.com with your Pirate Token account, then click ↻ to refresh.',
-    noticeNoTokenTitle: 'No active Pirate Shop Token',
-    noticeNoTokenBody: 'Items still cost V-Bucks on this account. Nothing will be purchased.',
-    noticeAllDoneTitle: 'Everything claimed!',
-    noticeAllDoneBody: 'You already own every free item in today’s shop. Check back after the next rotation.',
-    bundleTag: 'PKG',
-    bundleTagFull: 'Bundle',
-    pending: 'Queued',
-    working: 'Claiming…',
-    claimed: (g) => (g > 0 ? `+${g}` : 'Claimed'),
-    viaBundle: 'Via Bundle',
-    alreadyOwned: 'Owned',
-    failed: 'Skipped',
-    totalMeta: (n) => `${n} total`,
-    notCoveredSummary: (n) => `Items not covered by token (${n})`,
+    openShop: 'Open fortnite.com Shop',
+    reloadTab: 'Reload Shop Tab',
+    retry: 'Retry',
+    chooseWhat: 'Choose what to claim',
+    selectAll: 'All',
+    selectNone: 'None',
+    safetyDesc:
+      'Never spends V-Bucks. Every claim is sent with a price of 0, and it stops straight away if your balance drops.',
+    skipNextTime: 'Skip this screen next time',
+    cancel: 'Cancel',
+    stop: 'Stop',
+    saveList: 'Save list',
+    tryAgain: 'Try again',
+    backPicker: 'Categories',
+    done: 'Done',
+    freeHeadline: (n) => `${n} FREE ITEMS`,
+    aboutValue: (v) => `About ${v.toLocaleString()} V-Bucks of items`,
+    claimCount: (n) => `Claim ${n} items`,
+    balanceLabel: (b) => `Balance: ${b != null ? b.toLocaleString() : '-'} V-Bucks`,
+    scanningTitle: 'SCANNING SHOP…',
+    scanningSub: 'Reading main shop, full Jam Tracks catalog & categories…',
+    signInTitle: 'SIGN IN FIRST',
+    signInSub: 'Sign in on fortnite.com with your Pirate Shop token account, then refresh.',
+    noTokenTitle: 'NO TOKEN ACTIVE',
+    noTokenSub: 'This account does not have an active Pirate Shop token. Nothing was bought.',
+    allOwnedTitle: 'ALL CLAIMED',
+    allOwnedSub: 'You already own every free item in today’s shop (including Jam Tracks).',
+    theaterClaiming: 'CLAIM ALL',
+    theaterVictory: 'ALL YOURS',
+    theaterStopped: 'STOPPED',
+    theaterDryRun: 'DRY RUN',
+    stopping: 'Stopping after current claims…',
+    victorySub: (cosmetics, dur) => `${cosmetics.toLocaleString()} cosmetics added to your locker in ${dur}.`,
+    stoppedSub: (got) => `Got ${got} items before stopping.`,
+    dryRunSub: (n) => `Dry Run finished — ${n} free items planned (0 purchases sent).`,
+    chipBalanceOk: (b) => `✓ V-Bucks untouched: ${b.toLocaleString()}`,
+    chipBalanceBad: (s, e) => `! V-Bucks changed: ${s} → ${e}`,
+    chipValue: (v) => `About ${v.toLocaleString()} V-Bucks of items`,
+    chipClaims: (n) => `${n} claims`,
+    chipBundles: (n) => `${n} came with bundles`,
+    chipFailed: (n) => `${n} skipped`,
+    notCoveredSummary: (n) => `${n} items the Pirate Shop doesn’t cover`,
+    failedSummary: (n) => `Why ${n} items were skipped`,
     realMoney: 'Real-money pack',
-    failedSummary: (n) => `View ${n} skipped/failed items`,
-    stopping: 'Stopping after current requests…',
-    dryRunRunning: 'Running Dry Run preview…',
-    engineStarting: 'Starting Rust/WASM engine…',
-    dryRunDone: 'Dry Run complete (0 purchases sent)',
-    runDone: 'Finished',
-    runAborted: 'Aborted',
-    toastClaimed: (t) => `✓ Claimed: ${t}`,
   },
 };
 
 const els = {
   confetti: $('confetti-canvas'),
-  btnLang: $('btn-lang'),
-  btnTheme: $('btn-theme'),
-  btnRefresh: $('btn-refresh'),
+  heroEmblem: $('hero-emblem'),
   connDot: $('conn-dot'),
   connLabel: $('conn-label'),
-  tabActions: $('tab-actions'),
-  btnOpenShop: $('btn-open-shop'),
-  btnReloadTab: $('btn-reload-tab'),
-  statTotal: $('stat-total'),
-  tokenPill: $('token-pill'),
-  statBundles: $('stat-bundles'),
-  statSingles: $('stat-singles'),
-  statJamTracks: $('stat-jamtracks'),
-  statOwned: $('stat-owned'),
-  routesStrip: $('routes-strip'),
-  guardBar: $('guard-bar'),
-  guardText: $('guard-text'),
+  btnSettings: $('btn-settings'),
+  btnLang: $('btn-lang'),
+  btnRefresh: $('btn-refresh'),
+  btnCloseModal: $('btn-close-modal'),
+  settingsDrawer: $('settings-drawer'),
   segConcurrency: $('seg-concurrency'),
   segDelay: $('seg-delay'),
-  btnClaim: $('btn-claim'),
   btnDryRun: $('btn-dryrun'),
-  btnStop: $('btn-stop'),
-  progressWrap: $('progress-wrap'),
-  statusText: $('status-text'),
-  elapsedText: $('elapsed-text'),
-  progressCount: $('progress-count'),
-  progressFill: $('progress-fill'),
-  toastBar: $('toast-bar'),
-  noticeCard: $('notice-card'),
-  noticeTitle: $('notice-title'),
-  noticeBody: $('notice-body'),
-  summaryCard: $('summary-card'),
-  summaryBody: $('summary-body'),
-  btnReloadAfter: $('btn-reload-after'),
-  failedDetails: $('failed-details'),
-  failedSummary: $('failed-summary'),
-  failedList: $('failed-list'),
-  itemsCard: $('items-card'),
-  itemsMeta: $('items-meta'),
-  itemsContainer: $('items-container'),
-  viewGrid: $('view-grid'),
-  viewList: $('view-list'),
-  notCoveredCard: $('notcovered-card'),
-  notCoveredSummary: $('notcovered-summary'),
-  notCoveredList: $('notcovered-list'),
+  routesStrip: $('routes-strip'),
   endpointsList: $('endpoints-list'),
+  stageNotice: $('stage-notice'),
+  noticeHeadline: $('notice-headline'),
+  noticeSub: $('notice-sub'),
+  noticeActions: $('notice-actions'),
+  btnOpenShop: $('btn-open-shop'),
+  btnReloadTab: $('btn-reload-tab'),
+  btnRetryScan: $('btn-retry-scan'),
+  stagePick: $('stage-pick'),
+  pickHeadline: $('pick-headline'),
+  pickValue: $('pick-value'),
+  btnSelectAll: $('btn-select-all'),
+  btnSelectNone: $('btn-select-none'),
+  categoryGrid: $('category-grid'),
+  pickBalance: $('pick-balance'),
+  chkSkipPicker: $('chk-skip-picker'),
+  btnCancelPick: $('btn-cancel-pick'),
+  btnStartClaim: $('btn-start-claim'),
+  btnStartLabel: $('btn-start-label'),
+  stageTheater: $('stage-theater'),
+  liveDone: $('live-done'),
+  liveTotal: $('live-total'),
+  theaterTitle: $('theater-title'),
+  theaterStatus: $('theater-status'),
+  theaterProgress: $('theater-progress'),
+  pbarFill: $('pbar-fill'),
+  liveToastWrap: $('live-toast-wrap'),
+  victorySummary: $('victory-summary'),
+  summaryChips: $('summary-chips'),
+  failedDrawer: $('failed-drawer'),
+  failedDrawerSummary: $('failed-drawer-summary'),
+  failedDrawerList: $('failed-drawer-list'),
+  notCoveredDrawer: $('notcovered-drawer'),
+  notCoveredDrawerSummary: $('notcovered-drawer-summary'),
+  notCoveredDrawerList: $('notcovered-drawer-list'),
+  tileWall: $('tile-wall'),
+  btnStop: $('btn-stop'),
+  btnSaveList: $('btn-save-list'),
+  btnTryAgain: $('btn-try-again'),
+  btnBackPicker: $('btn-back-picker'),
+  btnDone: $('btn-done'),
 };
 
+if (isModalMode) {
+  els.btnCloseModal.hidden = false;
+}
+
 let lang = localStorage.getItem('fpc_lang') === 'en' ? 'en' : 'zh';
-let theme = localStorage.getItem('fpc_theme') === 'light' ? 'light' : 'dark';
-let viewMode = localStorage.getItem('fpc_view') === 'list' ? 'list' : 'grid';
 let concurrency = Number(localStorage.getItem('fpc_conc')) || 2;
 let delayMs = localStorage.getItem('fpc_delay') != null ? Number(localStorage.getItem('fpc_delay')) : 250;
+let skipPicker = localStorage.getItem('fpc_skip_picker') === '1';
 
 let wasmReady = false;
 let session = null;
 let activeTabId = null;
 let discoveredCategories = [];
 let isRunning = false;
-let currentItems = [];
-let itemStates = new Map();
+
+let lastInspection = null;
+let selectedCats = new Set();
+let tileMap = new Map();
+let itemLookup = new Map();
+let claimedLog = [];
 let totalTargets = 0;
 let doneTargets = 0;
-let runStartTime = 0;
-let elapsedTimer = null;
+let displayedCount = 0;
+let runStartTs = 0;
 
 const t = () => I18N[lang];
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-function applyTheme() {
-  document.documentElement.dataset.theme = theme;
-  localStorage.setItem('fpc_theme', theme);
-}
+// ============ Modal parent postMessage bridge ============
+const pendingModalReqs = new Map();
+let modalReqSeq = 1;
 
-function applyLang() {
-  document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
-  els.btnLang.textContent = lang === 'zh' ? 'EN' : '中文';
-  localStorage.setItem('fpc_lang', lang);
-  document.querySelectorAll('[data-i18n]').forEach((node) => {
-    const key = node.dataset.i18n;
-    if (typeof t()[key] === 'string') node.textContent = t()[key];
+if (isModalMode) {
+  window.addEventListener('message', (e) => {
+    const msg = e.data;
+    if (!msg || msg.__fpc !== 'parent' || msg.token !== channelToken) return;
+    const p = pendingModalReqs.get(msg.id);
+    if (!p) return;
+    pendingModalReqs.delete(msg.id);
+    if (msg.ok) p.resolve(msg.data);
+    else p.reject(new Error(msg.error || 'Bridge error'));
   });
 }
 
-function syncSegButtons(container, activeVal) {
-  container.querySelectorAll('.seg-btn').forEach((btn) => {
-    btn.classList.toggle('is-active', Number(btn.dataset.val) === activeVal);
+function sendParentMessage(action, payload = {}) {
+  return new Promise((resolve, reject) => {
+    const id = modalReqSeq++;
+    const timer = setTimeout(() => {
+      pendingModalReqs.delete(id);
+      reject(new Error('Parent bridge timeout'));
+    }, 30000);
+    pendingModalReqs.set(id, {
+      resolve: (data) => { clearTimeout(timer); resolve(data); },
+      reject: (err) => { clearTimeout(timer); reject(err); },
+    });
+    window.parent.postMessage(
+      { __fpc: 'modal', token: channelToken, id, action, ...payload },
+      'https://www.fortnite.com'
+    );
   });
 }
 
-function setConn(text, tone) {
-  els.connLabel.textContent = text;
-  els.connDot.className = `pulse-dot is-${tone}`;
-}
-
-function setTokenPill(text, tone) {
-  els.tokenPill.textContent = text;
-  els.tokenPill.className = `status-pill is-${tone}`;
-}
-
-function setGuard(text, tone = 'ok') {
-  els.guardText.textContent = text;
-  els.guardBar.className = 'guard-banner' + (tone === 'ok' ? '' : ` is-${tone}`);
-}
-
-function showNotice(title, body, isError = false) {
-  els.noticeTitle.textContent = title;
-  els.noticeBody.textContent = body;
-  els.noticeCard.classList.toggle('is-error', isError);
-  els.noticeCard.hidden = false;
-}
-
-function hideNotice() {
-  els.noticeCard.hidden = true;
+function closeModalOrNothing(reloadParent = false) {
+  if (isModalMode) {
+    window.parent.postMessage(
+      { __fpc: 'modal', token: channelToken, action: 'close', reload: reloadParent },
+      'https://www.fortnite.com'
+    );
+  } else if (reloadParent && activeTabId != null) {
+    chrome.tabs.reload(activeTabId).then(() => setTimeout(refreshState, 1800));
+  }
 }
 
 async function findFortniteTab() {
@@ -275,6 +300,9 @@ async function findFortniteTab() {
 }
 
 async function makeTransportRequest(method, path, body) {
+  if (isModalMode) {
+    return sendParentMessage('request', { method, path, body });
+  }
   if (activeTabId == null) throw new Error('Not connected to fortnite.com');
   const resp = await chrome.tabs.sendMessage(activeTabId, {
     type: 'fpc:request',
@@ -286,6 +314,46 @@ async function makeTransportRequest(method, path, body) {
     throw new Error(resp?.error || 'Bridge request failed — please reload the Item Shop tab');
   }
   return { status: resp.status, body: resp.body };
+}
+
+// ============ UI Helpers ============
+function applyLang() {
+  document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+  els.btnLang.textContent = lang === 'zh' ? 'EN' : '中文';
+  localStorage.setItem('fpc_lang', lang);
+  document.querySelectorAll('[data-i18n]').forEach((node) => {
+    const key = node.dataset.i18n;
+    if (typeof t()[key] === 'string') node.textContent = t()[key];
+  });
+  if (lastInspection && !els.stagePick.hidden) renderPicker();
+}
+
+function syncSegButtons(container, activeVal) {
+  container.querySelectorAll('.seg-btn').forEach((btn) => {
+    btn.classList.toggle('is-active', Number(btn.dataset.val) === activeVal);
+  });
+}
+
+function setConn(text, tone) {
+  els.connLabel.textContent = text;
+  els.connDot.className = `pulse-dot is-${tone}`;
+}
+
+function showStage(name) {
+  els.stageNotice.hidden = name !== 'notice';
+  els.stagePick.hidden = name !== 'pick';
+  els.stageTheater.hidden = name !== 'theater';
+}
+
+function showNoticeStage(title, sub, opts = {}) {
+  showStage('notice');
+  els.noticeHeadline.textContent = title;
+  els.noticeSub.textContent = sub;
+  const anyBtn = opts.openShop || opts.reloadTab || opts.retry;
+  els.noticeActions.hidden = !anyBtn;
+  els.btnOpenShop.hidden = !opts.openShop;
+  els.btnReloadTab.hidden = !opts.reloadTab;
+  els.btnRetryScan.hidden = !opts.retry;
 }
 
 function renderEndpoints() {
@@ -305,9 +373,6 @@ function renderRoutes(routes) {
   }
   els.routesStrip.hidden = false;
   els.routesStrip.innerHTML = '';
-  const prefix = document.createElement('span');
-  prefix.textContent = t().scannedPrefix;
-  els.routesStrip.appendChild(prefix);
   for (const r of routes) {
     const chip = document.createElement('span');
     chip.className = 'route-chip';
@@ -316,171 +381,205 @@ function renderRoutes(routes) {
   }
 }
 
-function renderNotCovered(items) {
-  if (!items || !items.length) {
-    els.notCoveredCard.hidden = true;
-    return;
-  }
-  els.notCoveredCard.hidden = false;
-  els.notCoveredSummary.textContent = t().notCoveredSummary(items.length);
-  els.notCoveredList.innerHTML = '';
-  for (const item of items) {
-    const li = document.createElement('li');
-    const name = document.createElement('span');
-    name.textContent = item.title;
-    const price = document.createElement('span');
-    price.className = 'muted';
-    price.textContent =
-      item.currencyType === 'RealMoney'
-        ? t().realMoney
-        : `${(item.finalPrice ?? 0).toLocaleString()} V-Bucks`;
-    li.appendChild(name);
-    li.appendChild(price);
-    els.notCoveredList.appendChild(li);
-  }
+function formatDuration(sec) {
+  if (sec < 60) return `${sec.toFixed(1)}s`;
+  const m = Math.floor(sec / 60);
+  const s = Math.round(sec % 60);
+  return lang === 'zh' ? `${m} 分 ${s} 秒` : `${m} min ${s} s`;
 }
 
-function badgeSymbol(status) {
-  if (status === 'claimed') return '✓';
-  if (status === 'viaBundle' || status === 'alreadyOwned') return '✦';
-  if (status === 'failed') return '!';
-  return '';
-}
+// ============ STAGE 1: CATEGORY PICKER ============
+function renderPicker() {
+  if (!lastInspection) return;
+  showStage('pick');
+  els.btnDryRun.disabled = false;
+  els.chkSkipPicker.checked = skipPicker;
+  els.pickBalance.textContent = t().balanceLabel(lastInspection.vbucksBalance);
 
-function statusLabel(st) {
-  if (!st) return t().pending;
-  switch (st.status) {
-    case 'working': return t().working;
-    case 'claimed': return t().claimed(st.granted || 0);
-    case 'viaBundle': return t().viaBundle;
-    case 'alreadyOwned': return t().alreadyOwned;
-    case 'failed': return st.detail || t().failed;
-    default: return t().pending;
-  }
-}
+  const cats = lastInspection.categories || [];
+  els.categoryGrid.innerHTML = '';
 
-function renderItems() {
-  els.viewGrid.classList.toggle('is-active', viewMode === 'grid');
-  els.viewList.classList.toggle('is-active', viewMode === 'list');
-  els.itemsContainer.className = viewMode === 'grid' ? 'items-grid' : 'items-list';
-  els.itemsContainer.innerHTML = '';
+  for (const bucket of cats) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `cat-pill${selectedCats.has(bucket.category) ? ' is-selected' : ''}`;
+    btn.dataset.cat = bucket.category;
 
-  if (!currentItems.length) {
-    els.itemsCard.hidden = true;
-    return;
-  }
-  els.itemsCard.hidden = false;
-  els.itemsMeta.textContent = t().totalMeta(currentItems.length);
+    const left = document.createElement('div');
+    left.className = 'cat-left';
 
-  for (const item of currentItems) {
-    const st = itemStates.get(item.offerId);
-    const stateCls = st ? ` s-${st.status}` : '';
-    const tooltip = `${item.title}${item.basePrice ? ` (${item.basePrice.toLocaleString()} V-Bucks)` : ''}${st?.detail ? ` — ${st.detail}` : ''}`;
-
-    if (viewMode === 'grid') {
-      const tile = document.createElement('div');
-      tile.className = `tile${item.isBundle ? ' is-bundle' : ''}${stateCls}`;
-      tile.dataset.offerId = item.offerId;
-      tile.title = tooltip;
-
-      if (item.imageUrl) {
+    const thumbs = document.createElement('div');
+    thumbs.className = 'cat-thumbs';
+    if (bucket.previewImages?.length) {
+      for (const src of bucket.previewImages.slice(0, 3)) {
         const img = document.createElement('img');
-        img.src = item.imageUrl;
+        img.src = src;
         img.alt = '';
         img.loading = 'lazy';
-        img.decoding = 'async';
         img.referrerPolicy = 'no-referrer';
-        tile.appendChild(img);
-      } else {
-        const fb = document.createElement('span');
-        fb.className = 'tile-fallback';
-        fb.textContent = item.title;
-        tile.appendChild(fb);
+        thumbs.appendChild(img);
       }
-
-      if (item.isBundle) {
-        const rib = document.createElement('span');
-        rib.className = 'tile-ribbon';
-        rib.textContent = t().bundleTag;
-        tile.appendChild(rib);
-      } else if (item.isJamTrack) {
-        const rib = document.createElement('span');
-        rib.className = 'tile-ribbon is-jam';
-        rib.textContent = t().jamTag;
-        tile.appendChild(rib);
-      }
-
-      const badge = document.createElement('span');
-      badge.className = 'tile-badge';
-      badge.textContent = badgeSymbol(st?.status);
-      tile.appendChild(badge);
-      els.itemsContainer.appendChild(tile);
     } else {
-      const row = document.createElement('div');
-      row.className = `list-row${stateCls}`;
-      row.dataset.offerId = item.offerId;
-      row.title = tooltip;
+      const fb = document.createElement('span');
+      fb.className = 'cat-thumbs-fallback';
+      fb.textContent = '✦';
+      thumbs.appendChild(fb);
+    }
 
-      const left = document.createElement('div');
-      left.className = 'list-left';
-      if (item.imageUrl) {
-        const img = document.createElement('img');
-        img.className = 'list-thumb';
-        img.src = item.imageUrl;
-        img.alt = '';
-        img.loading = 'lazy';
-        img.referrerPolicy = 'no-referrer';
-        left.appendChild(img);
-      }
-      if (item.isBundle) {
-        const tag = document.createElement('span');
-        tag.className = 'tag-bundle';
-        tag.textContent = t().bundleTagFull;
-        left.appendChild(tag);
-      } else if (item.isJamTrack) {
-        const tag = document.createElement('span');
-        tag.className = 'tag-jam';
-        tag.textContent = t().jamTagFull;
-        left.appendChild(tag);
-      }
-      const title = document.createElement('span');
-      title.className = 'list-title';
-      title.textContent = item.title;
-      left.appendChild(title);
+    const name = document.createElement('span');
+    name.className = 'cat-name';
+    name.textContent = CAT_LABELS[lang][bucket.category] || bucket.category;
 
-      const status = document.createElement('span');
-      status.className = 'list-status';
-      status.textContent = statusLabel(st);
+    left.appendChild(thumbs);
+    left.appendChild(name);
 
-      row.appendChild(left);
-      row.appendChild(status);
-      els.itemsContainer.appendChild(row);
+    const count = document.createElement('span');
+    count.className = 'cat-count';
+    count.textContent = String(bucket.count);
+
+    btn.appendChild(left);
+    btn.appendChild(count);
+    btn.addEventListener('click', () => {
+      if (selectedCats.has(bucket.category)) selectedCats.delete(bucket.category);
+      else selectedCats.add(bucket.category);
+      btn.classList.toggle('is-selected', selectedCats.has(bucket.category));
+      updatePickerTotals();
+    });
+    els.categoryGrid.appendChild(btn);
+  }
+
+  updatePickerTotals();
+}
+
+function updatePickerTotals() {
+  const cats = lastInspection?.categories || [];
+  let count = 0;
+  let value = 0;
+  for (const b of cats) {
+    if (selectedCats.has(b.category)) {
+      count += b.count;
+      value += b.totalVbucksValue || 0;
     }
   }
+  els.pickHeadline.textContent = t().freeHeadline(count);
+  els.pickValue.textContent = t().aboutValue(value);
+  els.btnStartLabel.textContent = t().claimCount(count);
+  els.btnStartClaim.disabled = count === 0;
 }
 
-function patchItemDom(offerId) {
-  const st = itemStates.get(offerId);
-  const el = els.itemsContainer.querySelector(`[data-offer-id="${CSS.escape(offerId)}"]`);
-  if (!el || !st) return;
-
-  el.classList.remove('s-working', 's-claimed', 's-viaBundle', 's-alreadyOwned', 's-failed');
-  el.classList.add(`s-${st.status}`);
-
-  if (viewMode === 'grid') {
-    const badge = el.querySelector('.tile-badge');
-    if (badge) badge.textContent = badgeSymbol(st.status);
-  } else {
-    const label = el.querySelector('.list-status');
-    if (label) label.textContent = statusLabel(st);
+// ============ STAGE 2 & 3: TILE WALL & EFFECTS ============
+function animateCountTo(target) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || target === displayedCount) {
+    displayedCount = target;
+    els.liveDone.textContent = String(target);
+    return;
   }
-  if (st.detail) el.title = `${st.title || offerId} — ${st.detail}`;
+  const from = displayedCount;
+  const t0 = performance.now();
+  const dur = 260;
+  (function step(now) {
+    const p = Math.min(1, (now - t0) / dur);
+    const e = 1 - Math.pow(1 - p, 3);
+    displayedCount = Math.round(from + (target - from) * e);
+    els.liveDone.textContent = String(displayedCount);
+    if (p < 1) requestAnimationFrame(step);
+  })(t0);
 }
 
-function updateProgress() {
-  const pct = totalTargets > 0 ? Math.min(100, (doneTargets / totalTargets) * 100) : 0;
-  els.progressCount.textContent = `${doneTargets} / ${totalTargets}`;
-  els.progressFill.style.width = `${pct}%`;
+function buildTileWall(items) {
+  tileMap = new Map();
+  itemLookup = new Map();
+  els.tileWall.innerHTML = '';
+
+  for (const item of items) {
+    itemLookup.set(item.offerId, item);
+    const tile = document.createElement('div');
+    tile.className = 'tile';
+    tile.style.setProperty('--c1', item.color1 || (item.isJamTrack ? '#c084fc' : '#60a5fa'));
+    tile.style.setProperty('--c2', item.color2 || (item.isJamTrack ? '#6366f1' : '#2563eb'));
+    tile.title = `${item.title}${item.basePrice ? ` (${item.basePrice.toLocaleString()} V-Bucks)` : ''}`;
+
+    if (item.imageUrl) {
+      const img = document.createElement('img');
+      img.src = item.imageUrl;
+      img.alt = '';
+      img.loading = 'lazy';
+      img.decoding = 'async';
+      img.referrerPolicy = 'no-referrer';
+      tile.appendChild(img);
+    } else {
+      const fb = document.createElement('span');
+      fb.className = 'tile-fallback';
+      fb.textContent = item.title;
+      tile.appendChild(fb);
+    }
+
+    if (item.isBundle) {
+      const tag = document.createElement('span');
+      tag.className = 'tile-tag';
+      tag.textContent = 'BUNDLE';
+      tile.appendChild(tag);
+    } else if (item.isJamTrack) {
+      const tag = document.createElement('span');
+      tag.className = 'tile-tag is-jam';
+      tag.textContent = 'JAM';
+      tile.appendChild(tag);
+    }
+
+    const badge = document.createElement('span');
+    badge.className = 'tile-badge';
+    tile.appendChild(badge);
+
+    els.tileWall.appendChild(tile);
+    tileMap.set(item.offerId, tile);
+  }
+}
+
+function sparkleTile(tile) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const colors = ['#fde047', '#f472b6', '#38bdf8', '#4ade80'];
+  for (let i = 0; i < 6; i++) {
+    const s = document.createElement('i');
+    s.className = 'tile-spark';
+    const ang = (i / 6) * Math.PI * 2 + Math.random() * 0.5;
+    const dist = 22 + Math.random() * 14;
+    s.style.setProperty('--dx', `${Math.cos(ang) * dist}px`);
+    s.style.setProperty('--dy', `${Math.sin(ang) * dist}px`);
+    s.style.background = colors[i % colors.length];
+    tile.appendChild(s);
+    setTimeout(() => s.remove(), 600);
+  }
+}
+
+function showLiveToast(item) {
+  els.liveToastWrap.innerHTML = '';
+  const toast = document.createElement('div');
+  toast.className = 'live-toast';
+
+  const ava = document.createElement('span');
+  ava.className = 'live-toast-ava';
+  ava.style.setProperty('--c1', item?.color1 || '#38bdf8');
+  ava.style.setProperty('--c2', item?.color2 || '#6366f1');
+  if (item?.imageUrl) {
+    const img = document.createElement('img');
+    img.src = item.imageUrl;
+    img.alt = '';
+    img.referrerPolicy = 'no-referrer';
+    ava.appendChild(img);
+  }
+
+  const title = document.createElement('span');
+  title.className = 'live-toast-title';
+  title.textContent = item?.title || '';
+
+  const ok = document.createElement('span');
+  ok.className = 'live-toast-ok';
+  ok.textContent = '✓';
+
+  toast.appendChild(ava);
+  toast.appendChild(title);
+  toast.appendChild(ok);
+  els.liveToastWrap.appendChild(toast);
 }
 
 function launchConfetti() {
@@ -490,28 +589,30 @@ function launchConfetti() {
   const dpr = Math.min(2, devicePixelRatio || 1);
   const W = (canvas.width = innerWidth * dpr);
   const H = (canvas.height = innerHeight * dpr);
-  const colors = ['#fef08a', '#f59e0b', '#fb923c', '#38bdf8', '#4ade80', '#c084fc'];
-  const parts = Array.from({ length: 75 }, (_, i) => {
-    const angle = Math.random() * Math.PI * 2;
-    const speed = (Math.random() * 9 + 4) * dpr;
+  const rc = els.heroEmblem.getBoundingClientRect();
+  const ox = (rc.left + rc.width / 2) * dpr;
+  const oy = (rc.top + rc.height / 2) * dpr;
+  const colors = ['#fde047', '#f59e0b', '#f43f8e', '#38bdf8', '#4ade80', '#c084fc'];
+  const parts = Array.from({ length: 120 }, (_, i) => {
+    const a = Math.random() * Math.PI * 2;
+    const sp = (Math.random() * 11 + 4) * dpr;
     return {
-      x: W * 0.5,
-      y: H * 0.28,
-      vx: Math.cos(angle) * speed,
-      vy: Math.sin(angle) * speed - 6 * dpr,
-      r: (Math.random() * 4 + 2.5) * dpr,
+      x: ox, y: oy,
+      vx: Math.cos(a) * sp,
+      vy: Math.sin(a) * sp - 6.5 * dpr,
+      r: (Math.random() * 4.5 + 2.8) * dpr,
       rot: Math.random() * 6,
-      vr: (Math.random() - 0.5) * 0.25,
-      coin: i % 3 === 0,
+      vr: (Math.random() - 0.5) * 0.28,
+      kind: i % 4 === 0 ? 'coin' : i % 3 === 0 ? 'ring' : 'dot',
       c: colors[i % colors.length],
     };
   });
   const t0 = performance.now();
   (function frame(now) {
     ctx.clearRect(0, 0, W, H);
-    const life = (now - t0) / 2100;
+    const life = (now - t0) / 2500;
     for (const p of parts) {
-      p.vy += 0.3 * dpr;
+      p.vy += 0.32 * dpr;
       p.vx *= 0.985;
       p.vy *= 0.985;
       p.x += p.vx;
@@ -521,15 +622,19 @@ function launchConfetti() {
       ctx.save();
       ctx.translate(p.x, p.y);
       ctx.rotate(p.rot);
-      if (p.coin) {
+      if (p.kind === 'coin') {
         ctx.scale(Math.abs(Math.cos(p.rot * 2)) * 0.8 + 0.2, 1);
         ctx.fillStyle = '#f59e0b';
-        ctx.beginPath();
-        ctx.arc(0, 0, p.r * 1.25, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.beginPath(); ctx.arc(0, 0, p.r * 1.25, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath(); ctx.arc(0, 0, p.r * 0.65, 0, Math.PI * 2); ctx.fill();
+      } else if (p.kind === 'ring') {
+        ctx.strokeStyle = p.c;
+        ctx.lineWidth = 2 * dpr;
+        ctx.beginPath(); ctx.arc(0, 0, p.r, 0, Math.PI * 2); ctx.stroke();
       } else {
         ctx.fillStyle = p.c;
-        ctx.fillRect(-p.r, -p.r * 0.6, p.r * 2, p.r * 1.2);
+        ctx.beginPath(); ctx.arc(0, 0, p.r, 0, Math.PI * 2); ctx.fill();
       }
       ctx.restore();
     }
@@ -538,278 +643,285 @@ function launchConfetti() {
   })(t0);
 }
 
+function updateProgressBar() {
+  animateCountTo(doneTargets);
+  const pct = totalTargets > 0 ? Math.min(100, (doneTargets / totalTargets) * 100) : 0;
+  els.pbarFill.style.width = `${pct}%`;
+}
+
 function handleClaimEvent(ev) {
   if (!ev || !ev.type) return;
   switch (ev.type) {
     case 'status':
-      els.statusText.textContent = ev.message;
-      break;
-    case 'notice':
-      showNotice(
-        ev.kind === 'signInRequired' ? t().noticeSignInTitle : t().noticeNoTokenTitle,
-        ev.message,
-        false
-      );
+      els.theaterStatus.textContent = ev.message;
       break;
     case 'planReady':
       totalTargets = ev.totalFree;
       doneTargets = 0;
-      currentItems = ev.items || [];
-      itemStates = new Map();
-      els.statTotal.textContent = String(ev.totalFree);
-      els.statBundles.textContent = String(ev.bundles);
-      els.statSingles.textContent = String(ev.singles);
-      els.statJamTracks.textContent = String(ev.jamTracks ?? 0);
+      displayedCount = 0;
+      els.liveDone.textContent = '0';
+      els.liveTotal.textContent = `/ ${totalTargets}`;
+      els.pbarFill.style.width = '0%';
       renderRoutes(ev.scannedRoutes);
-      els.progressWrap.hidden = false;
-      updateProgress();
-      renderItems();
-      if (ev.startBalance != null) {
-        setGuard(t().guardStart(ev.startBalance.toLocaleString()), 'ok');
-      }
+      buildTileWall(ev.items || []);
       break;
-    case 'itemUpdate':
-      itemStates.set(ev.offerId, {
-        title: ev.title,
-        status: ev.status,
-        detail: ev.detail,
-        granted: ev.granted,
-      });
-      patchItemDom(ev.offerId);
-      if (ev.status === 'claimed') {
-        els.toastBar.hidden = false;
-        els.toastBar.textContent = t().toastClaimed(ev.title);
+    case 'itemUpdate': {
+      const tile = tileMap.get(ev.offerId);
+      const meta = itemLookup.get(ev.offerId);
+      if (tile) {
+        tile.classList.remove('s-working', 's-claimed', 's-viaBundle', 's-alreadyOwned', 's-failed');
+        tile.classList.add(`s-${ev.status}`);
+        const badge = tile.querySelector('.tile-badge');
+        if (ev.status === 'claimed' || ev.status === 'viaBundle' || ev.status === 'alreadyOwned') {
+          badge.textContent = '✓';
+        } else if (ev.status === 'failed') {
+          badge.textContent = '!';
+        }
+        if (ev.detail) tile.title += ` — ${ev.detail}`;
+        if (ev.status === 'working') {
+          tile.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+        } else if (ev.status === 'claimed') {
+          tile.animate(
+            [{ transform: 'scale(.84)' }, { transform: 'scale(1.12)' }, { transform: 'scale(1)' }],
+            { duration: 420, easing: 'cubic-bezier(.34,1.56,.64,1)' }
+          );
+          sparkleTile(tile);
+          showLiveToast(meta || { title: ev.title });
+        }
       }
       if (ev.status !== 'working') {
         doneTargets += 1;
-        updateProgress();
-      }
-      break;
-    case 'balanceChecked':
-      if (ev.start != null && ev.current != null) {
-        if (ev.current < ev.start) {
-          setGuard(t().guardAlert(ev.start, ev.current), 'bad');
-        } else {
-          setGuard(t().guardSafe(ev.current.toLocaleString()), 'ok');
+        updateProgressBar();
+        if (ev.status === 'claimed' || ev.status === 'viaBundle' || ev.status === 'alreadyOwned') {
+          claimedLog.push({
+            title: ev.title,
+            offerId: ev.offerId,
+            status: ev.status,
+            basePrice: meta?.basePrice || 0,
+            category: meta?.category || 'other',
+          });
         }
       }
       break;
+    }
     case 'finished':
-      renderSummary(ev.report);
-      if (!ev.report.dryRun && !ev.report.stopped && ev.report.claimed > 0) {
-        launchConfetti();
-      }
+      renderVictory(ev.report);
       break;
     case 'error':
-      showNotice(t().runAborted, ev.message, true);
+      els.theaterStatus.textContent = ev.message;
       break;
   }
 }
 
-function renderSummary(report) {
-  els.summaryCard.hidden = false;
-  els.summaryBody.innerHTML = '';
-  els.toastBar.hidden = true;
+function renderVictory(report) {
+  const sec = (performance.now() - runStartTs) / 1000;
+  const durStr = formatDuration(sec);
+  const got = report.claimed + report.viaBundle + report.alreadyOwned;
 
-  const chip = (text, tone) => {
-    const s = document.createElement('span');
-    s.className = `chip chip-${tone}`;
-    s.textContent = text;
-    els.summaryBody.appendChild(s);
-  };
+  els.theaterProgress.hidden = true;
+  els.victorySummary.hidden = false;
+  els.btnStop.hidden = true;
+  els.btnDone.hidden = false;
+  els.btnBackPicker.hidden = false;
+  els.btnSaveList.hidden = claimedLog.length === 0;
+  els.btnTryAgain.hidden = !(report.stopped || report.failed?.length);
 
   if (report.dryRun) {
-    chip(t().dryRunDone, 'ok');
+    els.theaterTitle.textContent = t().theaterDryRun;
+    els.theaterStatus.textContent = t().dryRunSub(totalTargets);
+    // Light up all preview tiles softly in dry run
+    for (const tile of tileMap.values()) tile.classList.add('s-viaBundle');
+  } else if (report.stopped) {
+    els.theaterTitle.textContent = t().theaterStopped;
+    els.theaterStatus.textContent = t().stoppedSub(got);
   } else {
-    chip(lang === 'zh' ? `成功领取 ${report.claimed} 笔` : `Claimed ${report.claimed}`, 'ok');
-    if (report.grantedCosmetics > 0) {
-      chip(
-        lang === 'zh'
-          ? `入库饰品 ${report.grantedCosmetics} 件`
-          : `${report.grantedCosmetics} cosmetics granted`,
-        'ok'
-      );
-    }
-    if (report.viaBundle > 0) {
-      chip(
-        lang === 'zh' ? `随捆绑包跳过 ${report.viaBundle} 件` : `${report.viaBundle} via bundles`,
-        'muted'
-      );
-    }
-    if (report.alreadyOwned > 0) {
-      chip(
-        lang === 'zh' ? `已拥有 ${report.alreadyOwned} 件` : `${report.alreadyOwned} owned`,
-        'muted'
-      );
-    }
-    if (report.failed?.length) {
-      chip(
-        lang === 'zh' ? `跳过/失败 ${report.failed.length} 件` : `${report.failed.length} skipped`,
-        'warn'
-      );
-    }
-    if (report.stopped) chip(lang === 'zh' ? '已手动停止' : 'Stopped', 'warn');
-    if (report.safetyAborted) chip(lang === 'zh' ? '余额熔断' : 'Safety Aborted', 'bad');
+    els.theaterTitle.textContent = t().theaterVictory;
+    const totalCosmetics = report.grantedCosmetics + report.viaBundle;
+    els.theaterStatus.textContent = t().victorySub(totalCosmetics || got, durStr);
+    if (got > 0) launchConfetti();
   }
+
+  animateCountTo(report.dryRun ? totalTargets : got);
+
+  // Summary Chips
+  els.summaryChips.innerHTML = '';
+  const addChip = (text, cls) => {
+    const s = document.createElement('span');
+    s.className = `vchip ${cls}`;
+    s.textContent = text;
+    els.summaryChips.appendChild(s);
+  };
 
   if (report.startBalance != null && report.endBalance != null) {
     if (report.endBalance < report.startBalance) {
-      chip(`V-Bucks ${report.startBalance} → ${report.endBalance}`, 'bad');
+      addChip(t().chipBalanceBad(report.startBalance, report.endBalance), 'vchip-bad');
     } else {
-      chip(
-        lang === 'zh'
-          ? `V 币零消耗 (${report.endBalance.toLocaleString()})`
-          : `0 V-Bucks spent (${report.endBalance.toLocaleString()})`,
-        'ok'
-      );
+      addChip(t().chipBalanceOk(report.endBalance), 'vchip-ok');
     }
   }
 
+  const totalValue = claimedLog.reduce((acc, x) => acc + (x.basePrice || 0), 0);
+  if (totalValue > 0) addChip(t().chipValue(totalValue), 'vchip-gold');
+  if (report.claimed > 0) addChip(t().chipClaims(report.claimed), 'vchip-pink');
+  if (report.viaBundle + report.alreadyOwned > 0) {
+    addChip(t().chipBundles(report.viaBundle + report.alreadyOwned), 'vchip-purple');
+  }
+  if (report.failed?.length) addChip(t().chipFailed(report.failed.length), 'vchip-bad');
+
+  // Failed Drawer
   if (report.failed?.length) {
-    els.failedDetails.hidden = false;
-    els.failedSummary.textContent = t().failedSummary(report.failed.length);
-    els.failedList.innerHTML = '';
+    els.failedDrawer.hidden = false;
+    els.failedDrawerSummary.textContent = t().failedSummary(report.failed.length);
+    els.failedDrawerList.innerHTML = '';
     for (const f of report.failed) {
       const li = document.createElement('li');
-      const a = document.createElement('span');
-      a.textContent = f.title;
-      const b = document.createElement('span');
-      b.className = 'muted';
-      b.textContent = f.reason;
-      li.appendChild(a);
-      li.appendChild(b);
-      els.failedList.appendChild(li);
+      const a = document.createElement('span'); a.textContent = f.title;
+      const b = document.createElement('span'); b.textContent = f.reason;
+      li.appendChild(a); li.appendChild(b);
+      els.failedDrawerList.appendChild(li);
     }
   } else {
-    els.failedDetails.hidden = true;
+    els.failedDrawer.hidden = true;
   }
 
-  renderNotCovered(report.notCovered);
-}
-
-function setRunningUI(running) {
-  isRunning = running;
-  els.btnClaim.disabled = running || activeTabId == null;
-  els.btnDryRun.disabled = running || activeTabId == null;
-  els.btnRefresh.disabled = running;
-  els.btnStop.hidden = !running;
-  els.btnStop.disabled = false;
-
-  if (running) {
-    runStartTime = performance.now();
-    els.elapsedText.textContent = '0.0s';
-    clearInterval(elapsedTimer);
-    elapsedTimer = setInterval(() => {
-      const sec = ((performance.now() - runStartTime) / 1000).toFixed(1);
-      els.elapsedText.textContent = `${sec}s`;
-    }, 200);
+  // Not Covered Drawer
+  if (report.notCovered?.length) {
+    els.notCoveredDrawer.hidden = false;
+    els.notCoveredDrawerSummary.textContent = t().notCoveredSummary(report.notCovered.length);
+    els.notCoveredDrawerList.innerHTML = '';
+    for (const o of report.notCovered) {
+      const li = document.createElement('li');
+      const a = document.createElement('span'); a.textContent = o.title;
+      const b = document.createElement('span');
+      b.textContent =
+        o.currencyType === 'RealMoney'
+          ? t().realMoney
+          : `${(o.finalPrice ?? 0).toLocaleString()} V-Bucks`;
+      li.appendChild(a); li.appendChild(b);
+      els.notCoveredDrawerList.appendChild(li);
+    }
   } else {
-    clearInterval(elapsedTimer);
-    elapsedTimer = null;
+    els.notCoveredDrawer.hidden = true;
   }
 }
 
-async function refreshState() {
+function downloadClaimedList() {
+  const totalVal = claimedLog.reduce((acc, x) => acc + (x.basePrice || 0), 0);
+  const lines = [
+    `Fortnite Pirate Claimer — Claimed Items (${new Date().toISOString()})`,
+    `Total items: ${claimedLog.length} | Approx value: ${totalVal.toLocaleString()} V-Bucks`,
+    '------------------------------------------------------------',
+    ...claimedLog.map(
+      (x, i) =>
+        `${String(i + 1).padStart(3, ' ')}. [${x.category}] ${x.title} (${x.basePrice.toLocaleString()} V-Bucks) — ${x.status}`
+    ),
+  ];
+  const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `fortnite-pirate-claimed-${new Date().toISOString().slice(0, 10)}.txt`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+// ============ MAIN FLOW ============
+async function refreshState(forcePicker = false) {
   if (!wasmReady || isRunning) return;
-  hideNotice();
-  els.tabActions.hidden = true;
-  els.btnReloadTab.hidden = true;
+  els.settingsDrawer.hidden = true;
   setConn(t().connChecking, 'muted');
-  setTokenPill(t().tokenChecking, 'muted');
+  showNoticeStage(t().scanningTitle, t().scanningSub);
 
-  const tab = await findFortniteTab();
-  if (!tab) {
-    activeTabId = null;
-    setConn(t().connNoTab, 'warn');
-    setTokenPill(t().tokenNone, 'muted');
-    els.tabActions.hidden = false;
-    setGuard(t().guardOpenShop, 'warn');
-    els.btnClaim.disabled = true;
-    els.btnDryRun.disabled = true;
-    return;
-  }
-
-  try {
-    const pong = await chrome.tabs.sendMessage(tab.id, { type: 'fpc:ping' });
-    if (!pong?.ok) throw new Error('no pong');
-    activeTabId = tab.id;
-    discoveredCategories = Array.isArray(pong.discoveredCategories) ? pong.discoveredCategories : [];
-    setConn(t().connConnected, 'ok');
-  } catch (_) {
-    activeTabId = null;
-    setConn(t().connNeedReload, 'warn');
-    setTokenPill(t().tokenChecking, 'warn');
-    els.tabActions.hidden = false;
-    els.btnReloadTab.hidden = false;
-    els.btnReloadTab.onclick = async () => {
-      await chrome.tabs.reload(tab.id);
-      setTimeout(refreshState, 1800);
-    };
-    setGuard(t().guardReload, 'warn');
-    els.btnClaim.disabled = true;
-    els.btnDryRun.disabled = true;
-    return;
+  if (isModalMode) {
+    try {
+      const ping = await sendParentMessage('ping');
+      discoveredCategories = Array.isArray(ping?.discoveredCategories) ? ping.discoveredCategories : [];
+      setConn(t().connConnected, 'ok');
+    } catch (err) {
+      setConn(t().connNeedReload, 'bad');
+      showNoticeStage('CONNECTION ERROR', String(err?.message || err), { retry: true });
+      return;
+    }
+  } else {
+    const tab = await findFortniteTab();
+    if (!tab) {
+      activeTabId = null;
+      setConn(t().connNoTab, 'warn');
+      showNoticeStage(t().connNoTab, t().signInSub, { openShop: true });
+      return;
+    }
+    try {
+      const pong = await chrome.tabs.sendMessage(tab.id, { type: 'fpc:ping' });
+      if (!pong?.ok) throw new Error('no pong');
+      activeTabId = tab.id;
+      discoveredCategories = Array.isArray(pong.discoveredCategories) ? pong.discoveredCategories : [];
+      setConn(t().connConnected, 'ok');
+    } catch (_) {
+      activeTabId = null;
+      setConn(t().connNeedReload, 'warn');
+      showNoticeStage(t().connNeedReload, t().scanningSub, { reloadTab: true });
+      els.btnReloadTab.onclick = async () => {
+        await chrome.tabs.reload(tab.id);
+        setTimeout(refreshState, 1800);
+      };
+      return;
+    }
   }
 
   try {
     const info = await inspect_shop(discoveredCategories, makeTransportRequest, sleep);
-    els.statTotal.textContent = String(info.totalFree);
-    els.statBundles.textContent = String(info.freeBundles);
-    els.statSingles.textContent = String(info.freeSingles);
-    els.statJamTracks.textContent = String(info.freeJamTracks ?? 0);
-    els.statOwned.textContent = String(info.alreadyOwned);
+    lastInspection = info;
     renderRoutes(info.scannedRoutes);
-    renderNotCovered(info.notCoveredItems);
 
     if (!info.loggedIn) {
-      setTokenPill(t().tokenSignedOut, 'warn');
-      showNotice(t().noticeSignInTitle, t().noticeSignInBody);
-      setGuard(t().guardSignedOut, 'warn');
-      els.btnClaim.disabled = true;
-      els.btnDryRun.disabled = true;
+      showNoticeStage(t().signInTitle, t().signInSub, { retry: true });
       return;
     }
-
     if (!info.hasToken) {
-      setTokenPill(t().tokenNone, 'warn');
-      showNotice(t().noticeNoTokenTitle, t().noticeNoTokenBody);
-      setGuard(t().guardNoToken, 'warn');
-      els.btnClaim.disabled = true;
-      els.btnDryRun.disabled = true;
+      showNoticeStage(t().noTokenTitle, t().noTokenSub, { retry: true });
+      return;
+    }
+    if (info.totalFree === 0) {
+      showNoticeStage(t().allOwnedTitle, t().allOwnedSub, { retry: true });
       return;
     }
 
-    setTokenPill(t().tokenActive, 'ok');
-    const balStr =
-      info.vbucksBalance != null ? `${info.vbucksBalance.toLocaleString()} V-Bucks` : '?';
-    setGuard(t().guardReady(balStr), 'ok');
+    selectedCats = new Set((info.categories || []).map((c) => c.category));
 
-    currentItems = info.previewItems || [];
-    itemStates = new Map();
-    renderItems();
-
-    els.btnClaim.disabled = info.totalFree === 0;
-    els.btnDryRun.disabled = false;
-    if (info.totalFree === 0) {
-      showNotice(t().noticeAllDoneTitle, t().noticeAllDoneBody);
+    if (skipPicker && isModalMode && !forcePicker) {
+      startClaim(false);
+    } else {
+      renderPicker();
     }
   } catch (err) {
-    setTokenPill('Error', 'bad');
-    showNotice(t().runAborted, String(err?.message || err), true);
-    setGuard(t().guardErr, 'bad');
-    els.btnClaim.disabled = true;
-    els.btnDryRun.disabled = true;
+    showNoticeStage('ERROR', String(err?.message || err), { retry: true });
   }
 }
 
-async function startRun(dryRun) {
-  if (!wasmReady || isRunning || activeTabId == null) return;
-  hideNotice();
-  els.summaryCard.hidden = true;
-  els.toastBar.hidden = true;
-  setRunningUI(true);
-  els.progressWrap.hidden = false;
-  els.statusText.textContent = dryRun ? t().dryRunRunning : t().engineStarting;
+async function startClaim(dryRun) {
+  if (!wasmReady || isRunning) return;
+  isRunning = true;
+  claimedLog = [];
+  runStartTs = performance.now();
+  els.settingsDrawer.hidden = true;
+  els.btnRefresh.disabled = true;
+
+  showStage('theater');
+  els.theaterTitle.textContent = dryRun ? t().theaterDryRun : t().theaterClaiming;
+  els.theaterStatus.textContent = t().scanningSub;
+  els.theaterProgress.hidden = false;
+  els.victorySummary.hidden = true;
+  els.liveToastWrap.innerHTML = '';
+
+  els.btnStop.hidden = false;
+  els.btnStop.disabled = false;
+  els.btnSaveList.hidden = true;
+  els.btnTryAgain.hidden = true;
+  els.btnBackPicker.hidden = true;
+  els.btnDone.hidden = true;
+
+  const allCatsCount = lastInspection?.categories?.length || 0;
+  const selectedArray =
+    selectedCats.size > 0 && selectedCats.size < allCatsCount ? [...selectedCats] : null;
 
   const config = {
     concurrency,
@@ -817,33 +929,39 @@ async function startRun(dryRun) {
     maxRetries: 4,
     dryRun,
     extraCategories: discoveredCategories,
+    selectedCategories: selectedArray,
   };
 
   try {
     await run_claim(session, config, makeTransportRequest, sleep, handleClaimEvent);
-    els.statusText.textContent = dryRun ? t().dryRunDone : t().runDone;
   } catch (err) {
-    showNotice(t().runAborted, String(err?.message || err), true);
-    els.statusText.textContent = t().runAborted;
+    els.theaterStatus.textContent = String(err?.message || err);
+    els.btnStop.hidden = true;
+    els.btnTryAgain.hidden = false;
+    els.btnBackPicker.hidden = false;
+    els.btnDone.hidden = false;
   } finally {
-    setRunningUI(false);
+    isRunning = false;
+    els.btnRefresh.disabled = false;
   }
 }
 
-// Event wiring
+// ============ Event Wiring ============
+els.btnSettings.addEventListener('click', () => {
+  els.settingsDrawer.hidden = !els.settingsDrawer.hidden;
+});
+
 els.btnLang.addEventListener('click', () => {
   lang = lang === 'zh' ? 'en' : 'zh';
   applyLang();
-  renderItems();
-  if (!isRunning) refreshState();
 });
 
-els.btnTheme.addEventListener('click', () => {
-  theme = theme === 'dark' ? 'light' : 'dark';
-  applyTheme();
+els.btnRefresh.addEventListener('click', () => refreshState(true));
+els.btnRetryScan.addEventListener('click', () => refreshState(true));
+els.btnCloseModal.addEventListener('click', () => {
+  if (isRunning) session?.stop();
+  closeModalOrNothing(false);
 });
-
-els.btnRefresh.addEventListener('click', refreshState);
 
 els.btnOpenShop.addEventListener('click', async () => {
   const tab = await chrome.tabs.create({ url: SHOP_URL });
@@ -867,42 +985,51 @@ els.segDelay.addEventListener('click', (e) => {
   syncSegButtons(els.segDelay, delayMs);
 });
 
-els.viewGrid.addEventListener('click', () => {
-  viewMode = 'grid';
-  localStorage.setItem('fpc_view', viewMode);
-  renderItems();
+els.btnSelectAll.addEventListener('click', () => {
+  selectedCats = new Set((lastInspection?.categories || []).map((c) => c.category));
+  els.categoryGrid.querySelectorAll('.cat-pill').forEach((el) => el.classList.add('is-selected'));
+  updatePickerTotals();
 });
 
-els.viewList.addEventListener('click', () => {
-  viewMode = 'list';
-  localStorage.setItem('fpc_view', viewMode);
-  renderItems();
+els.btnSelectNone.addEventListener('click', () => {
+  selectedCats.clear();
+  els.categoryGrid.querySelectorAll('.cat-pill').forEach((el) => el.classList.remove('is-selected'));
+  updatePickerTotals();
 });
 
-els.btnClaim.addEventListener('click', () => startRun(false));
-els.btnDryRun.addEventListener('click', () => startRun(true));
+els.chkSkipPicker.addEventListener('change', () => {
+  skipPicker = els.chkSkipPicker.checked;
+  localStorage.setItem('fpc_skip_picker', skipPicker ? '1' : '0');
+});
+
+els.btnCancelPick.addEventListener('click', () => {
+  if (isModalMode) closeModalOrNothing(false);
+  else refreshState();
+});
+
+els.btnStartClaim.addEventListener('click', () => startClaim(false));
+els.btnDryRun.addEventListener('click', () => startClaim(true));
+els.btnTryAgain.addEventListener('click', () => startClaim(false));
+els.btnBackPicker.addEventListener('click', () => refreshState(true));
+els.btnSaveList.addEventListener('click', downloadClaimedList);
+els.btnDone.addEventListener('click', () => closeModalOrNothing(true));
 
 els.btnStop.addEventListener('click', () => {
   session?.stop();
-  els.statusText.textContent = t().stopping;
+  els.theaterStatus.textContent = t().stopping;
   els.btnStop.disabled = true;
 });
 
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && isRunning && !els.btnStop.disabled) {
+  if (e.key !== 'Escape') return;
+  if (isRunning && !els.btnStop.disabled) {
     els.btnStop.click();
-  }
-});
-
-els.btnReloadAfter.addEventListener('click', async () => {
-  if (activeTabId != null) {
-    await chrome.tabs.reload(activeTabId);
-    setTimeout(refreshState, 1800);
+  } else if (isModalMode) {
+    closeModalOrNothing(false);
   }
 });
 
 (async () => {
-  applyTheme();
   applyLang();
   syncSegButtons(els.segConcurrency, concurrency);
   syncSegButtons(els.segDelay, delayMs);
@@ -913,6 +1040,6 @@ els.btnReloadAfter.addEventListener('click', async () => {
     renderEndpoints();
     await refreshState();
   } catch (err) {
-    showNotice('WASM Init Error', String(err?.message || err), true);
+    showNoticeStage('WASM ERROR', String(err?.message || err));
   }
 })();

@@ -22,6 +22,42 @@ const IGNORED_SUBROUTES: &[&str] = &[
     "gifting",
 ];
 
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash)]
+#[serde(rename_all = "camelCase")]
+pub enum OfferCategory {
+    Bundles,
+    Outfits,
+    Sidekicks,
+    Emotes,
+    Pickaxes,
+    BackBlings,
+    Gliders,
+    Wraps,
+    JamTracks,
+    Instruments,
+    CarCosmetics,
+    Kicks,
+    Other,
+}
+
+impl OfferCategory {
+    pub const ALL_ORDERED: &[OfferCategory] = &[
+        OfferCategory::Bundles,
+        OfferCategory::Sidekicks,
+        OfferCategory::Outfits,
+        OfferCategory::Emotes,
+        OfferCategory::Pickaxes,
+        OfferCategory::BackBlings,
+        OfferCategory::Gliders,
+        OfferCategory::Wraps,
+        OfferCategory::JamTracks,
+        OfferCategory::Instruments,
+        OfferCategory::CarCosmetics,
+        OfferCategory::Kicks,
+        OfferCategory::Other,
+    ];
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct Offer {
@@ -34,6 +70,8 @@ pub struct Offer {
     pub final_price: Option<i64>,
     pub base_price: i64,
     pub image_url: Option<String>,
+    pub color1: Option<String>,
+    pub color2: Option<String>,
 }
 
 impl Offer {
@@ -63,18 +101,83 @@ impl Offer {
     }
 
     pub fn is_jam_track(&self) -> bool {
-        self.asset_type
-            .as_deref()
-            .map(|s| {
-                let l = s.to_ascii_lowercase();
-                l == "jamtrack" || l == "jam_track" || l == "sparks_song"
-            })
-            .unwrap_or(false)
-            || self
-                .offer_main_type
-                .as_deref()
-                .map(|s| s.to_ascii_lowercase().contains("jam"))
-                .unwrap_or(false)
+        self.category() == OfferCategory::JamTracks
+    }
+
+    pub fn category(&self) -> OfferCategory {
+        if self.is_bundle() {
+            return OfferCategory::Bundles;
+        }
+        let combined = format!(
+            "{} {}",
+            self.asset_type.as_deref().unwrap_or(""),
+            self.offer_main_type.as_deref().unwrap_or("")
+        )
+        .to_ascii_lowercase();
+
+        if combined.contains("jamtrack")
+            || combined.contains("jam_track")
+            || combined.contains("jam track")
+            || combined.contains("sparks_song")
+        {
+            return OfferCategory::JamTracks;
+        }
+        if combined.contains("sidekick")
+            || combined.contains("companion")
+            || combined.contains("pet")
+        {
+            return OfferCategory::Sidekicks;
+        }
+        if combined.contains("kick")
+            || combined.contains("shoe")
+            || combined.contains("footwear")
+        {
+            return OfferCategory::Kicks;
+        }
+        if combined.contains("vehicle")
+            || combined.contains("car")
+            || combined.contains("wheel")
+            || combined.contains("boost")
+            || combined.contains("decal")
+            || combined.contains("drift")
+            || combined.contains("suv")
+            || combined.contains("trail")
+        {
+            return OfferCategory::CarCosmetics;
+        }
+        if combined.contains("instrument")
+            || combined.contains("guitar")
+            || combined.contains("bass")
+            || combined.contains("drum")
+            || combined.contains("keytar")
+            || combined.contains("mic")
+            || combined.contains("sparks_")
+        {
+            return OfferCategory::Instruments;
+        }
+        if combined.contains("outfit") || combined.contains("character") {
+            return OfferCategory::Outfits;
+        }
+        if combined.contains("emote") || combined.contains("dance") {
+            return OfferCategory::Emotes;
+        }
+        if combined.contains("pickaxe") || combined.contains("harvesting") {
+            return OfferCategory::Pickaxes;
+        }
+        if combined.contains("backbling")
+            || combined.contains("back bling")
+            || combined.contains("back_bling")
+            || combined.contains("backpack")
+        {
+            return OfferCategory::BackBlings;
+        }
+        if combined.contains("glider") {
+            return OfferCategory::Gliders;
+        }
+        if combined.contains("wrap") {
+            return OfferCategory::Wraps;
+        }
+        OfferCategory::Other
     }
 
     pub fn is_owned(&self) -> bool {
@@ -187,7 +290,6 @@ pub fn extract_category_slug_from_url(raw: &str) -> Option<String> {
     let without_query = path.split(['?', '#']).next().unwrap_or("");
     let rest = without_query.strip_prefix("/item-shop/")?;
     let slug = rest.trim_end_matches('/');
-    // Only single-segment category pages (not individual item detail pages `/item-shop/outfits/xyz`).
     if slug.contains('/') {
         return None;
     }
@@ -197,6 +299,15 @@ pub fn extract_category_slug_from_url(raw: &str) -> Option<String> {
     } else {
         None
     }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CategoryBucket {
+    pub category: OfferCategory,
+    pub count: usize,
+    pub total_vbucks_value: i64,
+    pub preview_images: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -216,6 +327,8 @@ pub struct ClaimPlan {
     pub not_covered: Vec<Offer>,
     pub already_owned: usize,
     pub free_jam_tracks: usize,
+    pub total_vbucks_value: i64,
+    pub categories: Vec<CategoryBucket>,
 }
 
 impl ClaimPlan {
@@ -317,6 +430,30 @@ fn parse_wrapped_offer(entry: &Value, default_asset_type: Option<&str>) -> Optio
         .map(ToString::to_string)
         .or_else(|| extract_thumb(obj.get("image")))
         .or_else(|| extract_thumb(sale.get("image")));
+    let color1 = obj
+        .get("color1")
+        .and_then(Value::as_str)
+        .or_else(|| sale.get("color1").and_then(Value::as_str))
+        .map(ToString::to_string)
+        .or_else(|| {
+            if default_asset_type == Some("jamtrack") {
+                Some("#c084fc".to_string())
+            } else {
+                None
+            }
+        });
+    let color2 = obj
+        .get("color2")
+        .and_then(Value::as_str)
+        .or_else(|| sale.get("color2").and_then(Value::as_str))
+        .map(ToString::to_string)
+        .or_else(|| {
+            if default_asset_type == Some("jamtrack") {
+                Some("#6366f1".to_string())
+            } else {
+                None
+            }
+        });
 
     Some(Offer {
         offer_id: offer_id.to_string(),
@@ -328,11 +465,13 @@ fn parse_wrapped_offer(entry: &Value, default_asset_type: Option<&str>) -> Optio
         final_price,
         base_price,
         image_url,
+        color1,
+        color2,
     })
 }
 
 /// Merges multiple offer lists by `offer_id`, preserving richer metadata
-/// (album art, title, ownership status) and filtering out `"TBD"` placeholders.
+/// (album art, title, colors, ownership status) and filtering out `"TBD"` placeholders.
 pub fn merge_offer_lists(lists: Vec<Vec<Offer>>) -> Vec<Offer> {
     let mut order: Vec<String> = Vec::new();
     let mut map: HashMap<String, Offer> = HashMap::new();
@@ -354,6 +493,12 @@ pub fn merge_offer_lists(lists: Vec<Vec<Offer>>) -> Vec<Offer> {
                 }
                 if existing.offer_main_type.is_none() && offer.offer_main_type.is_some() {
                     existing.offer_main_type = offer.offer_main_type;
+                }
+                if existing.color1.is_none() && offer.color1.is_some() {
+                    existing.color1 = offer.color1;
+                }
+                if existing.color2.is_none() && offer.color2.is_some() {
+                    existing.color2 = offer.color2;
                 }
                 if existing.title == existing.offer_id && offer.title != offer.offer_id {
                     existing.title = offer.title;
@@ -413,6 +558,16 @@ fn walk_value(val: &Value, depth: usize, seen_ids: &mut HashSet<String>, out: &m
                         .and_then(json_as_i64)
                         .unwrap_or(0);
                     let image_url = extract_thumb(map.get("image"));
+                    let color1 = map
+                        .get("color1")
+                        .and_then(Value::as_str)
+                        .filter(|s| !s.is_empty())
+                        .map(ToString::to_string);
+                    let color2 = map
+                        .get("color2")
+                        .and_then(Value::as_str)
+                        .filter(|s| !s.is_empty())
+                        .map(ToString::to_string);
 
                     let offer = Offer {
                         offer_id: offer_id.to_string(),
@@ -424,6 +579,8 @@ fn walk_value(val: &Value, depth: usize, seen_ids: &mut HashSet<String>, out: &m
                         final_price,
                         base_price,
                         image_url,
+                        color1,
+                        color2,
                     };
                     if !offer.is_tbd_placeholder() {
                         out.push(offer);
@@ -485,13 +642,18 @@ pub fn has_active_pirate_token(offers: &[Offer]) -> bool {
 }
 
 /// Builds a claiming plan that processes bundles first (largest `base_price` first)
-/// so items included in bundles are automatically skipped in the singles pass.
-pub fn build_claim_plan(offers: &[Offer]) -> ClaimPlan {
+/// and optionally filters to `selected_categories`.
+pub fn build_claim_plan(
+    offers: &[Offer],
+    selected_categories: Option<&HashSet<OfferCategory>>,
+) -> ClaimPlan {
     let mut bundles = Vec::new();
     let mut singles = Vec::new();
     let mut not_covered = Vec::new();
     let mut already_owned = 0usize;
     let mut free_jam_tracks = 0usize;
+    let mut total_vbucks_value = 0i64;
+    let mut bucket_map: HashMap<OfferCategory, CategoryBucket> = HashMap::new();
 
     for offer in offers {
         if offer.is_tbd_placeholder() {
@@ -502,7 +664,30 @@ pub fn build_claim_plan(offers: &[Offer]) -> ClaimPlan {
             continue;
         }
         if offer.is_free_vbucks() {
-            if offer.is_jam_track() {
+            let cat = offer.category();
+            // Always populate full category buckets for picker UI.
+            let entry = bucket_map.entry(cat).or_insert_with(|| CategoryBucket {
+                category: cat,
+                count: 0,
+                total_vbucks_value: 0,
+                preview_images: Vec::new(),
+            });
+            entry.count += 1;
+            entry.total_vbucks_value += offer.base_price.max(0);
+            if entry.preview_images.len() < 3
+                && let Some(url) = &offer.image_url
+            {
+                entry.preview_images.push(url.clone());
+            }
+
+            if let Some(allowed) = selected_categories
+                && !allowed.contains(&cat)
+            {
+                continue;
+            }
+
+            total_vbucks_value += offer.base_price.max(0);
+            if cat == OfferCategory::JamTracks {
                 free_jam_tracks += 1;
             }
             if offer.is_bundle() {
@@ -517,12 +702,21 @@ pub fn build_claim_plan(offers: &[Offer]) -> ClaimPlan {
 
     bundles.sort_by(|a, b| b.base_price.cmp(&a.base_price));
 
+    let mut categories = Vec::new();
+    for cat in OfferCategory::ALL_ORDERED {
+        if let Some(bucket) = bucket_map.remove(cat) {
+            categories.push(bucket);
+        }
+    }
+
     ClaimPlan {
         bundles,
         singles,
         not_covered,
         already_owned,
         free_jam_tracks,
+        total_vbucks_value,
+        categories,
     }
 }
 
@@ -532,7 +726,7 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn collects_and_plans_bundles_first() {
+    fn collects_and_plans_bundles_first_with_categories_and_value() {
         let tree = json!({
             "sections": [
                 {
@@ -543,7 +737,9 @@ mod tests {
                         {
                             "offerId": "single_1",
                             "title": "Cool Pickaxe",
-                            "assetType": "item",
+                            "assetType": "pickaxe",
+                            "color1": "#54c7ec",
+                            "color2": "#1c7ed6",
                             "ownershipStatus": "notOwned",
                             "pricing": { "currencyType": "MtxCurrency", "finalPrice": 0.0, "basePrice": 800 }
                         },
@@ -584,15 +780,26 @@ mod tests {
         let offers = collect_offers(&tree);
         assert_eq!(offers.len(), 5);
         assert!(has_active_pirate_token(&offers));
+        assert_eq!(offers[0].category(), OfferCategory::Pickaxes);
+        assert_eq!(offers[0].color1.as_deref(), Some("#54c7ec"));
 
-        let plan = build_claim_plan(&offers);
+        let plan = build_claim_plan(&offers, None);
         assert_eq!(plan.already_owned, 1);
         assert_eq!(plan.not_covered.len(), 1);
         assert_eq!(plan.bundles.len(), 2);
         assert_eq!(plan.bundles[0].offer_id, "bundle_big");
         assert_eq!(plan.bundles[1].offer_id, "bundle_small");
         assert_eq!(plan.singles.len(), 1);
-        assert_eq!(plan.singles[0].offer_id, "single_1");
+        assert_eq!(plan.total_vbucks_value, 5300);
+        assert_eq!(plan.categories.len(), 2);
+
+        // Filter to Pickaxes only
+        let mut only_pickaxes = HashSet::new();
+        only_pickaxes.insert(OfferCategory::Pickaxes);
+        let filtered = build_claim_plan(&offers, Some(&only_pickaxes));
+        assert_eq!(filtered.bundles.len(), 0);
+        assert_eq!(filtered.singles.len(), 1);
+        assert_eq!(filtered.total_vbucks_value, 800);
     }
 
     #[test]
@@ -637,7 +844,7 @@ mod tests {
         assert_eq!(tracks[0].image_url.as_deref(), Some("https://cdn.example/bl.jpg"));
         assert!(tracks[0].is_jam_track());
 
-        let plan = build_claim_plan(&tracks);
+        let plan = build_claim_plan(&tracks, None);
         assert_eq!(plan.free_jam_tracks, 1);
         assert_eq!(plan.already_owned, 1);
     }
@@ -655,6 +862,8 @@ mod tests {
                 final_price: Some(1200),
                 base_price: 1200,
                 image_url: None,
+                color1: None,
+                color2: None,
             },
             Offer {
                 offer_id: "b".into(),
@@ -666,6 +875,8 @@ mod tests {
                 final_price: Some(800),
                 base_price: 800,
                 image_url: None,
+                color1: None,
+                color2: None,
             },
         ];
         assert!(!has_active_pirate_token(&offers));

@@ -60,8 +60,8 @@ When you unlock Fortnite's ultra-rare **Pirate Shop Access Token**, eligible V-B
       <p>Scans the main Item Shop, the dedicated <code>/item-shop/jam-tracks</code> catalog, and discovered category sub-pages in parallel. Claims bundles first (highest price first) and skips items already granted by bundles.</p>
     </td>
     <td width="50%" valign="top">
-      <h3>🧭 Persistent MV3 Side Panel UI</h3>
-      <p>Unlike popups that die when you click away, the Side Panel stays open alongside <code>fortnite.com/item-shop</code> — with live cosmetic thumbnail grid, compact list view, Dry Run preview, dark/light themes, and instant <strong>中文 / EN</strong> switching.</p>
+      <h3>🧭 Interactive 3-Stage Theater Modal &amp; Side Panel</h3>
+      <p>Click the floating <strong>Claim All Free</strong> pill directly on <code>fortnite.com/item-shop</code> (or the toolbar icon for Side Panel): choose from 12 cosmetic categories with estimated V-Bucks value, watch an 8-column rarity tile wall light up with sparkles and live toasts, and export your claimed receipt with <strong>Save list</strong>.</p>
     </td>
   </tr>
 </table>
@@ -142,11 +142,11 @@ sequenceDiagram
 3. Toggle **Developer mode** ON in the top-right corner.
 4. Click **Load unpacked** and select the [`extension/`](extension/) directory.
 5. Visit and sign in to **[fortnite.com/item-shop](https://www.fortnite.com/item-shop)** using your account with an active Pirate Shop Access Token.
-6. Click the **Pirate Claimer** compass icon in your browser toolbar to open the Side Panel:
-   - Click **Dry Run** first if you want a zero-write preview of the bundle-first queue;
-   - Adjust **Concurrency** (default `2`) and **Request Delay** (default `250ms`) if desired;
-   - Click **Claim All Free Items** (press `Esc` or **Stop** at any time to halt gracefully).
-7. When finished, click **Reload Shop Tab** to see everything marked as owned in your locker!
+6. Click the floating **Claim All Free** button on `fortnite.com/item-shop` (for the wide centered Theater Modal) or the **Pirate Claimer** toolbar icon (for Side Panel):
+   - Toggle which categories to claim (Bundles, Outfits, Emotes, Jam Tracks, Kicks, Car Cosmetics, etc.) and see the estimated V-Bucks value;
+   - Adjust **Concurrency** / **Request Delay** or run **Dry Run** via the top-right `⚙` settings button;
+   - Click **Claim N items** and watch the tile wall light up (press `Esc` or **Stop** at any time).
+7. When finished, optionally click **Save list** to export your receipt, then **Done** to reload the shop!
 
 ---
 

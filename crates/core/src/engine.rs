@@ -5,8 +5,8 @@ use crate::protocol::{
     parse_purchase_response, parse_shop_response,
 };
 use crate::shop::{
-    Offer, ShopSnapshot, build_claim_plan, has_active_pirate_token, is_valid_category_slug,
-    merge_offer_lists,
+    CategoryBucket, Offer, OfferCategory, ShopSnapshot, build_claim_plan, has_active_pirate_token,
+    is_valid_category_slug, merge_offer_lists,
 };
 use futures::stream::{self, StreamExt};
 use serde::{Deserialize, Serialize};
@@ -52,6 +52,10 @@ pub struct ClaimConfig {
     /// Additional category slugs discovered from the live shop page DOM (e.g. `kicks`, `vehicles`).
     #[serde(default)]
     pub extra_categories: Vec<String>,
+    /// Optional subset of categories selected by the user in the Category Picker UI.
+    /// When `None`, every free category is claimed.
+    #[serde(default)]
+    pub selected_categories: Option<Vec<OfferCategory>>,
 }
 
 impl Default for ClaimConfig {
@@ -62,6 +66,7 @@ impl Default for ClaimConfig {
             max_retries: 4,
             dry_run: false,
             extra_categories: Vec::new(),
+            selected_categories: None,
         }
     }
 }
@@ -80,6 +85,7 @@ impl ClaimConfig {
                 .filter(|s| is_valid_category_slug(s))
                 .take(12)
                 .collect(),
+            selected_categories: self.selected_categories.clone(),
         }
     }
 }
@@ -106,10 +112,13 @@ pub enum ItemStatus {
 pub struct OfferSummary {
     pub offer_id: String,
     pub title: String,
+    pub category: OfferCategory,
     pub is_bundle: bool,
     pub is_jam_track: bool,
     pub base_price: i64,
     pub image_url: Option<String>,
+    pub color1: Option<String>,
+    pub color2: Option<String>,
 }
 
 impl From<&Offer> for OfferSummary {
@@ -117,10 +126,13 @@ impl From<&Offer> for OfferSummary {
         Self {
             offer_id: o.offer_id.clone(),
             title: o.title.clone(),
+            category: o.category(),
             is_bundle: o.is_bundle(),
             is_jam_track: o.is_jam_track(),
             base_price: o.base_price,
             image_url: o.image_url.clone(),
+            color1: o.color1.clone(),
+            color2: o.color2.clone(),
         }
     }
 }
@@ -152,9 +164,11 @@ pub struct ShopInspection {
     pub free_singles: usize,
     pub free_jam_tracks: usize,
     pub total_free: usize,
+    pub total_vbucks_value: i64,
     pub already_owned: usize,
     pub not_covered: usize,
     pub vbucks_balance: Option<i64>,
+    pub categories: Vec<CategoryBucket>,
     pub preview_items: Vec<OfferSummary>,
     pub not_covered_items: Vec<NotCoveredItem>,
 }
@@ -168,6 +182,7 @@ pub struct ClaimReport {
     pub jam_tracks_loaded: bool,
     pub scanned_routes: Vec<String>,
     pub claimed: usize,
+    pub claimed_vbucks_value: i64,
     pub granted_cosmetics: usize,
     pub via_bundle: usize,
     pub already_owned: usize,
@@ -232,7 +247,7 @@ pub async fn inspect_shop<T: ShopTransport>(
     .await;
     let shop = shop_res?;
     let has_token = shop.logged_in && has_active_pirate_token(&shop.offers);
-    let plan = build_claim_plan(&shop.offers);
+    let plan = build_claim_plan(&shop.offers, None);
 
     let mut preview_items = Vec::with_capacity(plan.total_free());
     for o in plan.bundles.iter().chain(plan.singles.iter()) {
@@ -257,9 +272,11 @@ pub async fn inspect_shop<T: ShopTransport>(
         free_singles: plan.singles.len().saturating_sub(plan.free_jam_tracks),
         free_jam_tracks: plan.free_jam_tracks,
         total_free: plan.total_free(),
+        total_vbucks_value: plan.total_vbucks_value,
         already_owned: plan.already_owned,
         not_covered: plan.not_covered.len(),
         vbucks_balance: bal_res,
+        categories: plan.categories,
         preview_items,
         not_covered_items,
     })
@@ -317,7 +334,11 @@ where
         return Err(msg);
     }
 
-    let plan = build_claim_plan(&shop.offers);
+    let selected_set: Option<HashSet<OfferCategory>> = cfg
+        .selected_categories
+        .as_ref()
+        .map(|v| v.iter().copied().collect());
+    let plan = build_claim_plan(&shop.offers, selected_set.as_ref());
     let not_covered_items: Vec<NotCoveredItem> = plan
         .not_covered
         .iter()
@@ -356,6 +377,7 @@ where
             jam_tracks_loaded: shop.jam_tracks_loaded,
             scanned_routes: shop.scanned_routes,
             claimed: 0,
+            claimed_vbucks_value: 0,
             granted_cosmetics: 0,
             via_bundle: 0,
             already_owned: 0,
@@ -508,6 +530,7 @@ where
         jam_tracks_loaded: shop.jam_tracks_loaded,
         scanned_routes: shop.scanned_routes,
         claimed: final_stats.claimed,
+        claimed_vbucks_value: final_stats.claimed_vbucks_value,
         granted_cosmetics: final_stats.granted_cosmetics,
         via_bundle: final_stats.via_bundle,
         already_owned: final_stats.already_owned,
@@ -526,6 +549,7 @@ where
 #[derive(Default)]
 struct RunningStats {
     claimed: usize,
+    claimed_vbucks_value: i64,
     granted_cosmetics: usize,
     via_bundle: usize,
     already_owned: usize,
@@ -562,6 +586,7 @@ async fn process_batch<T, S>(
                 PurchaseOutcome::Claimed { granted } => {
                     if let Ok(mut s) = stats.lock() {
                         s.claimed += 1;
+                        s.claimed_vbucks_value += offer.base_price.max(0);
                         s.granted_cosmetics += granted;
                     }
                     send(ClaimEvent::ItemUpdate {
@@ -999,6 +1024,7 @@ mod tests {
             max_retries: 2,
             dry_run: false,
             extra_categories: vec!["kicks".to_string()],
+            selected_categories: None,
         };
 
         let report = futures::executor::block_on(run_claim(&transport, cfg, stop, |ev| {
@@ -1036,6 +1062,7 @@ mod tests {
             max_retries: 2,
             dry_run: false,
             extra_categories: Vec::new(),
+            selected_categories: None,
         };
 
         let err = futures::executor::block_on(run_claim(&transport, cfg, stop, |_| {})).unwrap_err();

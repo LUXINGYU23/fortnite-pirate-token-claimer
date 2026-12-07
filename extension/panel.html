@@ -1,120 +1,39 @@
 <!doctype html>
-<html lang="zh-CN" data-theme="dark">
+<html lang="zh-CN">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Fortnite Pirate Claimer · Rust/WASM</title>
+  <title>Fortnite Pirate Claimer</title>
   <link rel="stylesheet" href="panel.css" />
 </head>
 <body>
   <canvas id="confetti-canvas" class="confetti-canvas" aria-hidden="true"></canvas>
 
-  <div class="app">
-    <!-- Hero Brand Header -->
-    <header class="hero-header">
-      <div class="hero-glow" aria-hidden="true"></div>
-      <div class="brand-row">
-        <div class="brand-left">
-          <div class="brand-emblem" aria-hidden="true">
-            <svg viewBox="0 0 64 64" width="38" height="38">
-              <defs>
-                <linearGradient id="emGold" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stop-color="#fef08a"/>
-                  <stop offset="50%" stop-color="#f59e0b"/>
-                  <stop offset="100%" stop-color="#b45309"/>
-                </linearGradient>
-                <linearGradient id="emRust" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stop-color="#fb923c"/>
-                  <stop offset="100%" stop-color="#ea580c"/>
-                </linearGradient>
-              </defs>
-              <rect x="2" y="2" width="60" height="60" rx="15" fill="#0b1324" stroke="url(#emGold)" stroke-width="2"/>
-              <g transform="translate(32,32)">
-                <circle r="21" fill="none" stroke="#f59e0b" stroke-opacity="0.35" stroke-width="1.2" stroke-dasharray="2.5 3"/>
-                <polygon points="0,-19 4.5,-4.5 19,0 4.5,4.5 0,19 -4.5,4.5 -19,0 -4.5,-4.5" fill="url(#emGold)"/>
-                <circle r="5.5" fill="#0f172a" stroke="url(#emGold)" stroke-width="1.4"/>
-                <circle r="2.6" fill="url(#emRust)"/>
-              </g>
-            </svg>
-          </div>
-          <div>
-            <div class="brand-title-row">
-              <h1>Pirate Claimer</h1>
-              <span class="pill-rust">Rust · WASM</span>
-            </div>
-            <p class="brand-sub" data-i18n="brandSub">纯开源 · 固定 0 V 币安全领取</p>
-          </div>
-        </div>
-        <div class="toolbar-btns">
-          <button id="btn-lang" class="tool-btn" title="Switch Language">EN</button>
-          <button id="btn-theme" class="tool-btn" title="Toggle Theme">◐</button>
-          <button id="btn-refresh" class="tool-btn" title="Refresh">↻</button>
-        </div>
+  <div class="shell" id="shell">
+    <!-- Ambient Aurora Background Glow -->
+    <div class="aurora-top" aria-hidden="true"></div>
+
+    <!-- Top Floating Utility Bar -->
+    <div class="topbar">
+      <div class="topbar-left">
+        <span id="conn-dot" class="pulse-dot is-muted"></span>
+        <span id="conn-label" class="conn-label">检测连接…</span>
+        <span class="rust-chip">Rust·WASM</span>
       </div>
-
-      <!-- Connection bar -->
-      <div class="conn-strip">
-        <div class="conn-left">
-          <span id="conn-dot" class="pulse-dot is-muted"></span>
-          <span id="conn-label" class="conn-label" data-i18n="connChecking">检测商城页连接…</span>
-        </div>
-        <div class="conn-actions" id="tab-actions" hidden>
-          <button id="btn-open-shop" class="mini-btn" data-i18n="openShop">打开商城</button>
-          <button id="btn-reload-tab" class="mini-btn mini-btn-gold" hidden data-i18n="reloadTab">刷新连接</button>
-        </div>
+      <div class="topbar-right">
+        <button id="btn-settings" class="ico-btn" title="Settings / 设置">⚙</button>
+        <button id="btn-lang" class="ico-btn" title="Switch Language">EN</button>
+        <button id="btn-refresh" class="ico-btn" title="Refresh / 刷新">↻</button>
+        <button id="btn-close-modal" class="ico-btn" title="Close / 关闭" hidden>✕</button>
       </div>
-    </header>
+    </div>
 
-    <!-- Hero KPI & V-Bucks Shield Card -->
-    <section class="card kpi-card">
-      <div class="kpi-top">
-        <div>
-          <span class="kpi-eyebrow" data-i18n="readyLabel">当前可免费领取</span>
-          <div class="kpi-big-row">
-            <strong id="stat-total" class="kpi-big">-</strong>
-            <span class="kpi-unit" data-i18n="itemsUnit">件商品</span>
-          </div>
-        </div>
-        <div id="token-pill" class="status-pill is-muted" data-i18n="tokenChecking">检测中</div>
-      </div>
-
-      <div class="stats-grid">
-        <div class="stat">
-          <span class="stat-label" data-i18n="statBundles">捆绑包</span>
-          <strong id="stat-bundles" class="stat-val c-bundle">-</strong>
-        </div>
-        <div class="stat">
-          <span class="stat-label" data-i18n="statSingles">单品</span>
-          <strong id="stat-singles" class="stat-val c-gold">-</strong>
-        </div>
-        <div class="stat">
-          <span class="stat-label" data-i18n="statJamTracks">唱片</span>
-          <strong id="stat-jamtracks" class="stat-val c-cyan">-</strong>
-        </div>
-        <div class="stat">
-          <span class="stat-label" data-i18n="statOwned">已拥有</span>
-          <strong id="stat-owned" class="stat-val c-ok">-</strong>
-        </div>
-      </div>
-
-      <div id="routes-strip" class="routes-strip" hidden></div>
-
-      <div class="guard-banner" id="guard-bar">
-        <svg class="guard-ico" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
-          <path d="M12 2.5l7.5 3v6c0 4.6-3.1 8.5-7.5 10-4.4-1.5-7.5-5.4-7.5-10v-6z" fill="currentColor" opacity="0.2"/>
-          <path d="M12 2.5l7.5 3v6c0 4.6-3.1 8.5-7.5 10-4.4-1.5-7.5-5.4-7.5-10v-6z" fill="none" stroke="currentColor" stroke-width="1.8"/>
-          <path d="M8.5 12.2l2.3 2.3 4.7-4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-        <span id="guard-text">V 币防扣守卫：等待检测…</span>
-      </div>
-    </section>
-
-    <!-- Controls & Progress Card -->
-    <section class="card">
-      <div class="seg-group-row">
+    <!-- Collapsible Settings Popover -->
+    <div id="settings-drawer" class="settings-drawer" hidden>
+      <div class="seg-row">
         <div class="seg-block">
           <span class="seg-label" data-i18n="concurrencyLabel">并发数</span>
-          <div class="seg-pills" id="seg-concurrency" role="radiogroup">
+          <div class="seg-pills" id="seg-concurrency">
             <button type="button" class="seg-btn" data-val="1">1</button>
             <button type="button" class="seg-btn is-active" data-val="2">2</button>
             <button type="button" class="seg-btn" data-val="3">3</button>
@@ -123,7 +42,7 @@
         </div>
         <div class="seg-block">
           <span class="seg-label" data-i18n="delayLabel">请求间隔</span>
-          <div class="seg-pills" id="seg-delay" role="radiogroup">
+          <div class="seg-pills" id="seg-delay">
             <button type="button" class="seg-btn" data-val="0">0</button>
             <button type="button" class="seg-btn is-active" data-val="250">250ms</button>
             <button type="button" class="seg-btn" data-val="500">500ms</button>
@@ -131,81 +50,156 @@
           </div>
         </div>
       </div>
+      <div class="settings-foot">
+        <button id="btn-dryrun" class="mini-btn" disabled data-i18n="dryRunBtn">Dry Run 预览</button>
+        <div id="routes-strip" class="routes-strip" hidden></div>
+      </div>
+      <details class="audit-details">
+        <summary data-i18n="auditSummary">接口白名单与安全说明</summary>
+        <ul id="endpoints-list" class="endpoints-list"></ul>
+      </details>
+    </div>
 
-      <div class="btn-row">
-        <button id="btn-claim" class="btn btn-gold" disabled>
-          <span class="btn-sheen" aria-hidden="true"></span>
-          <span data-i18n="claimAll">一键领取全部免费商品</span>
-        </button>
-        <button id="btn-dryrun" class="btn btn-ghost" disabled data-i18n="dryRun">Dry Run</button>
-        <button id="btn-stop" class="btn btn-danger" hidden>
-          <span data-i18n="stop">停止</span> <kbd>Esc</kbd>
-        </button>
+    <!-- Center Emblem (Golden Treasure Compass) -->
+    <div class="hero-emblem" id="hero-emblem">
+      <svg viewBox="0 0 80 80" width="60" height="60" aria-hidden="true">
+        <defs>
+          <linearGradient id="chestGold" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#fef08a"/>
+            <stop offset="48%" stop-color="#f59e0b"/>
+            <stop offset="100%" stop-color="#b45309"/>
+          </linearGradient>
+          <linearGradient id="chestTrim" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stop-color="#fde047"/>
+            <stop offset="100%" stop-color="#ca8a04"/>
+          </linearGradient>
+          <linearGradient id="chestGem" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#f472b6"/>
+            <stop offset="100%" stop-color="#ec4899"/>
+          </linearGradient>
+          <filter id="chestGlow" x="-30%" y="-30%" width="160%" height="160%">
+            <feGaussianBlur stdDeviation="4" result="b"/>
+            <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+        </defs>
+        <circle cx="40" cy="42" r="31" fill="#f59e0b" opacity="0.16" filter="url(#chestGlow)"/>
+        <!-- Treasure Chest Lid -->
+        <path d="M16 32 C16 19 26 14 40 14 C54 14 64 19 64 32 Z" fill="url(#chestGold)" stroke="#78350f" stroke-width="2"/>
+        <!-- Lid bands -->
+        <rect x="24" y="16" width="6" height="16" rx="2" fill="url(#chestTrim)" stroke="#78350f" stroke-width="1.2"/>
+        <rect x="50" y="16" width="6" height="16" rx="2" fill="url(#chestTrim)" stroke="#78350f" stroke-width="1.2"/>
+        <!-- Sparkle inside seam -->
+        <rect x="14" y="31" width="52" height="5" rx="2.5" fill="#fef08a" filter="url(#chestGlow)"/>
+        <!-- Chest Base -->
+        <rect x="16" y="35" width="48" height="28" rx="6" fill="url(#chestGold)" stroke="#78350f" stroke-width="2"/>
+        <rect x="24" y="35" width="6" height="28" fill="url(#chestTrim)" stroke="#78350f" stroke-width="1.2"/>
+        <rect x="50" y="35" width="6" height="28" fill="url(#chestTrim)" stroke="#78350f" stroke-width="1.2"/>
+        <!-- Center Lock Medallion -->
+        <rect x="33" y="31" width="14" height="15" rx="4" fill="#1e1b4b" stroke="#fef08a" stroke-width="2"/>
+        <circle cx="40" cy="38.5" r="3.2" fill="url(#chestGem)"/>
+        <!-- Stars -->
+        <path d="M67 16 l1.8 4.2 4.2 1.8 -4.2 1.8 -1.8 4.2 -1.8 -4.2 -4.2 -1.8 4.2 -1.8z" fill="#fef08a"/>
+        <circle cx="13" cy="21" r="2.2" fill="#f472b6"/>
+      </svg>
+    </div>
+
+    <!-- ============ LOADING / NOTICE STAGE ============ -->
+    <section id="stage-notice" class="stage stage-center" hidden>
+      <h2 id="notice-headline" class="hero-headline">SCANNING SHOP…</h2>
+      <p id="notice-sub" class="hero-sub">正在读取主商城与完整唱片目录…</p>
+      <div id="notice-actions" class="foot-bar" hidden>
+        <button id="btn-open-shop" class="btn btn-primary" data-i18n="openShop">打开 fortnite.com 商城</button>
+        <button id="btn-reload-tab" class="btn btn-primary" hidden data-i18n="reloadTab">刷新商城页以连接</button>
+        <button id="btn-retry-scan" class="btn btn-ghost" hidden data-i18n="retry">重试</button>
+      </div>
+    </section>
+
+    <!-- ============ STAGE 1: CATEGORY PICKER ============ -->
+    <section id="stage-pick" class="stage" hidden>
+      <div class="hero-titles">
+        <h2 id="pick-headline" class="hero-headline">0 FREE ITEMS</h2>
+        <p id="pick-value" class="hero-sub">约价值 0 V 币</p>
       </div>
 
-      <div class="progress-wrap" id="progress-wrap" hidden>
-        <div class="progress-meta">
-          <span id="status-text">…</span>
-          <span class="progress-right">
-            <span id="elapsed-text" class="muted"></span>
-            <strong id="progress-count">0 / 0</strong>
+      <div class="pick-header">
+        <span class="pick-label" data-i18n="chooseWhat">选择要领取的分类</span>
+        <div class="pick-links">
+          <button id="btn-select-all" type="button" class="link-btn" data-i18n="selectAll">全选</button>
+          <span class="dot-sep">·</span>
+          <button id="btn-select-none" type="button" class="link-btn" data-i18n="selectNone">清空</button>
+        </div>
+      </div>
+
+      <div id="category-grid" class="category-grid"></div>
+
+      <div class="safety-box">
+        <div class="safety-left">
+          <span class="safety-check">✓</span>
+          <span id="safety-desc" data-i18n="safetyDesc">
+            绝不消耗 V 币。每笔请求固定以 0 V 币提交，若余额变动将立即熔断中止。
           </span>
         </div>
-        <div class="progress-track">
-          <div id="progress-fill" class="progress-fill"></div>
-        </div>
-        <div id="toast-bar" class="toast-bar" hidden></div>
+        <strong id="pick-balance" class="safety-balance">Balance: -</strong>
+      </div>
+
+      <label class="skip-row">
+        <input id="chk-skip-picker" type="checkbox" />
+        <span data-i18n="skipNextTime">下次跳过选择页直接领取</span>
+      </label>
+
+      <div class="foot-bar">
+        <button id="btn-cancel-pick" class="btn btn-ghost" data-i18n="cancel">取消</button>
+        <button id="btn-start-claim" class="btn btn-primary" disabled>
+          <span class="btn-sheen" aria-hidden="true"></span>
+          <span id="btn-start-label">一键领取</span>
+        </button>
       </div>
     </section>
 
-    <!-- Notice / Alert Card -->
-    <section class="card notice-card" id="notice-card" hidden>
-      <strong id="notice-title"></strong>
-      <p id="notice-body"></p>
-    </section>
-
-    <!-- Run Summary Card -->
-    <section class="card summary-card" id="summary-card" hidden>
-      <div class="card-row">
-        <span class="label" data-i18n="summaryTitle">本次执行报告</span>
-        <button id="btn-reload-after" class="mini-btn mini-btn-gold" data-i18n="reloadShopView">刷新商城页查看</button>
-      </div>
-      <div id="summary-body" class="summary-chips"></div>
-      <details id="failed-details" class="sub-details" hidden>
-        <summary id="failed-summary"></summary>
-        <ul id="failed-list" class="sub-list"></ul>
-      </details>
-    </section>
-
-    <!-- Visual Items Grid / List -->
-    <section class="card items-card" id="items-card" hidden>
-      <div class="card-row">
-        <div class="items-head-left">
-          <span class="label" data-i18n="itemsTitle">待领清单（捆绑包优先）</span>
-          <span id="items-meta" class="muted small"></span>
+    <!-- ============ STAGE 2 & 3: LIVE THEATER & VICTORY ============ -->
+    <section id="stage-theater" class="stage stage-theater" hidden>
+      <div class="hero-titles">
+        <div class="counter-row">
+          <strong id="live-done" class="counter-big">0</strong>
+          <span id="live-total" class="counter-total">/ 0</span>
         </div>
-        <div class="view-toggle" role="group">
-          <button type="button" id="view-grid" class="vt-btn is-active" title="Grid View">⊞</button>
-          <button type="button" id="view-list" class="vt-btn" title="List View">☰</button>
-        </div>
+        <h2 id="theater-title" class="hero-headline is-compact">CLAIM ALL</h2>
+        <p id="theater-status" class="hero-sub">正在准备领取…</p>
       </div>
-      <div id="items-container" class="items-grid"></div>
+
+      <!-- Progress Bar (Stage 2) -->
+      <div id="theater-progress" class="theater-progress">
+        <div class="pbar-track"><div id="pbar-fill" class="pbar-fill"></div></div>
+        <div id="live-toast-wrap" class="live-toast-wrap"></div>
+      </div>
+
+      <!-- Summary Chips & Drawers (Stage 3) -->
+      <div id="victory-summary" class="victory-summary" hidden>
+        <div id="summary-chips" class="summary-chips"></div>
+        <details id="failed-drawer" class="info-drawer" hidden>
+          <summary id="failed-drawer-summary"></summary>
+          <ul id="failed-drawer-list" class="drawer-list"></ul>
+        </details>
+        <details id="notcovered-drawer" class="info-drawer" hidden>
+          <summary id="notcovered-drawer-summary"></summary>
+          <ul id="notcovered-drawer-list" class="drawer-list"></ul>
+        </details>
+      </div>
+
+      <!-- 8-Column Illuminated Rarity Tile Wall -->
+      <div id="tile-wall" class="tile-wall"></div>
+
+      <!-- Footer Buttons -->
+      <div class="foot-bar" id="theater-foot">
+        <button id="btn-stop" class="btn btn-ghost btn-stop">
+          <span data-i18n="stop">停止</span> <kbd>Esc</kbd>
+        </button>
+        <button id="btn-save-list" class="btn btn-ghost" hidden data-i18n="saveList">保存清单</button>
+        <button id="btn-try-again" class="btn btn-ghost" hidden data-i18n="tryAgain">重试剩余</button>
+        <button id="btn-back-picker" class="btn btn-ghost" hidden data-i18n="backPicker">返回分类</button>
+        <button id="btn-done" class="btn btn-primary" hidden data-i18n="done">完成</button>
+      </div>
     </section>
-
-    <!-- Not Covered Items -->
-    <details class="card audit-card" id="notcovered-card" hidden>
-      <summary id="notcovered-summary"></summary>
-      <ul id="notcovered-list" class="sub-list"></ul>
-    </details>
-
-    <!-- Transparency & Endpoint Whitelist Audit -->
-    <details class="card audit-card">
-      <summary data-i18n="auditSummary">接口白名单与安全说明</summary>
-      <p class="muted small" data-i18n="auditDesc">
-        解析、排期与 V 币余额校验均在本地 Rust/WASM 中运行。页面桥接脚本仅放行以下 4 个 www.fortnite.com 同源路径，并硬编码校验 expectedTotalPrice=0。
-      </p>
-      <ul id="endpoints-list" class="endpoints-list"></ul>
-    </details>
   </div>
 
   <script type="module" src="panel.js"></script>
