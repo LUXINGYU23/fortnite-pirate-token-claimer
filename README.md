@@ -146,7 +146,7 @@ sequenceDiagram
    - Toggle which categories to claim (Bundles, Outfits, Emotes, Jam Tracks, Kicks, Car Cosmetics, etc.) and see the estimated V-Bucks value;
    - Adjust **Concurrency** / **Request Delay** or run **Dry Run** via the top-right `⚙` settings button;
    - Click **Claim N items** and watch the tile wall light up (press `Esc` or **Stop** at any time).
-7. When finished, click **PDF Report** (or the top `📊` icon anytime) to open the **14-Day Loot Ledger & Visual Cover-Art PDF Studio** (supports daily & category charts, one-click **Sync Owned** backfill, Dark/Light PDF export, JSON backup/restore, and CSV export), then click **Done** to reload the shop!
+7. When finished, click **PDF Report** (or the top `📊` icon anytime) to open the **14-Day Loot Ledger & Visual Cover-Art PDF Studio** (supports daily & category charts, Dark/Light PDF export, JSON backup/restore, and CSV export), then click **Done** to reload the shop!
 
 ---
 

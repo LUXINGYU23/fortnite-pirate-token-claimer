@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Fortnite Pirate Claimer (Rust/WASM)",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Open-source Rust/WASM interactive theater modal, multi-day loot ledger & visual PDF report extension for Fortnite Pirate Shop Token.",
   "icons": {
     "16": "icons/icon16.png",

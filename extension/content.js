@@ -279,7 +279,7 @@
     btn.type = 'button';
     btn.className = 'fab';
     btn.title = 'Fortnite Pirate Claimer (Rust/WASM)';
-    btn.innerHTML = `<span class="fab-ico"><img src="${chrome.runtime.getURL('icons/icon32.png')}" width="20" height="20" alt="" style="display:block;border-radius:5px"></span><span>Claim All Free · 一键领取</span>`;
+    btn.innerHTML = `<span class="fab-ico"><img src="${chrome.runtime.getURL('icons/icon32.png')}" width="20" height="20" alt="" style="display:block;border-radius:5px"></span><span>Claim All Free</span>`;
     btn.addEventListener('click', openTheaterModal);
 
     shadow.appendChild(style);

@@ -401,6 +401,26 @@ body {
   color: #f8fafc;
 }
 
+.item-del-btn {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 20px;
+  height: 20px;
+  border: none;
+  border-radius: 50%;
+  background: rgba(15, 23, 42, 0.78);
+  color: #f8fafc;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s, background 0.15s;
+}
+.item-card:hover .item-del-btn { opacity: 1; }
+.item-del-btn:hover { background: var(--bad); }
+
 .item-info {
   padding: 7px 8px 8px;
   display: flex;

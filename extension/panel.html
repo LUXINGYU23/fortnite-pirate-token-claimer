@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -17,15 +17,15 @@
     <div class="topbar">
       <div class="topbar-left">
         <span id="conn-dot" class="pulse-dot is-muted"></span>
-        <span id="conn-label" class="conn-label">检测连接…</span>
+        <span id="conn-label" class="conn-label">Checking shop…</span>
         <span class="rust-chip">Rust·WASM</span>
       </div>
       <div class="topbar-right">
-        <button id="btn-open-report" class="ico-btn ico-btn-gold" title="Loot Ledger & PDF Report / 累计账本与 PDF 报告">📊</button>
-        <button id="btn-settings" class="ico-btn" title="Settings / 设置">⚙</button>
-        <button id="btn-lang" class="ico-btn" title="Switch Language">EN</button>
-        <button id="btn-refresh" class="ico-btn" title="Refresh / 刷新">↻</button>
-        <button id="btn-close-modal" class="ico-btn" title="Close / 关闭" hidden>✕</button>
+        <button id="btn-open-report" class="ico-btn ico-btn-gold" title="Loot Ledger & PDF Report">📊</button>
+        <button id="btn-settings" class="ico-btn" title="Settings">⚙</button>
+        <button id="btn-lang" class="ico-btn" title="Switch Language">中文</button>
+        <button id="btn-refresh" class="ico-btn" title="Refresh">↻</button>
+        <button id="btn-close-modal" class="ico-btn" title="Close" hidden>✕</button>
       </div>
     </div>
 
@@ -52,7 +52,7 @@
         </div>
       </div>
       <div class="settings-foot">
-        <button id="btn-dryrun" class="mini-btn" disabled data-i18n="dryRunBtn">Dry Run 预览</button>
+        <button id="btn-dryrun" class="mini-btn" disabled data-i18n="dryRunBtn">Dry Run Preview</button>
         <div id="routes-strip" class="routes-strip" hidden></div>
       </div>
       <details class="audit-details">
@@ -108,15 +108,14 @@
     <div id="ledger-strip" class="ledger-strip" hidden>
       <span id="ledger-summary-text" class="ledger-summary-text"></span>
       <div class="ledger-strip-actions">
-        <button id="btn-sync-owned" type="button" class="mini-btn mini-btn-pink" hidden data-i18n="syncOwned">补录今日已领</button>
-        <button id="btn-strip-report" type="button" class="mini-btn mini-btn-gold" data-i18n="viewReport">战利品报告 / PDF</button>
+        <button id="btn-strip-report" type="button" class="mini-btn mini-btn-gold" data-i18n="viewReport">Report / PDF</button>
       </div>
     </div>
 
     <!-- ============ LOADING / NOTICE STAGE ============ -->
     <section id="stage-notice" class="stage stage-center" hidden>
       <h2 id="notice-headline" class="hero-headline">SCANNING SHOP…</h2>
-      <p id="notice-sub" class="hero-sub">正在读取主商城与完整唱片目录…</p>
+      <p id="notice-sub" class="hero-sub">Reading main shop, Jam Tracks &amp; categories…</p>
       <div id="notice-actions" class="foot-bar" hidden>
         <button id="btn-open-shop" class="btn btn-primary" data-i18n="openShop">打开 fortnite.com 商城</button>
         <button id="btn-reload-tab" class="btn btn-primary" hidden data-i18n="reloadTab">刷新商城页以连接</button>

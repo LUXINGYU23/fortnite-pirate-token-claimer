@@ -307,7 +307,7 @@ where
     };
 
     send(ClaimEvent::Status {
-        message: "正在扫描主商城、完整唱片目录及分类子页…".to_string(),
+        message: "Scanning Item Shop, Jam Tracks & categories…".to_string(),
     });
 
     let (shop_res, csrf_res, start_balance) = futures::future::join3(
@@ -319,7 +319,8 @@ where
 
     let shop = shop_res?;
     if !shop.logged_in {
-        let msg = "尚未登录 fortnite.com，请先在网页商城登录带有海盗代币的账号。".to_string();
+        let msg = "Not signed in on fortnite.com. Please sign in with your Pirate Token account."
+            .to_string();
         send(ClaimEvent::Notice {
             kind: NoticeKind::SignInRequired,
             message: msg.clone(),
@@ -328,7 +329,7 @@ where
     }
 
     if !has_active_pirate_token(&shop.offers) {
-        let msg = "当前账号未检测到生效中的海盗代币（商城商品仍为付费价格），未执行任何操作。"
+        let msg = "No active Pirate Shop Access token detected on this account. Nothing was bought."
             .to_string();
         send(ClaimEvent::Notice {
             kind: NoticeKind::NoPirateToken,
@@ -402,7 +403,7 @@ where
     // Phase 1: Claim bundles first (largest base_price first).
     if !plan.bundles.is_empty() && !stop.load(Ordering::Relaxed) {
         send(ClaimEvent::Status {
-            message: format!("第一阶段：优先领取 {} 个捆绑包…", plan.bundles.len()),
+            message: format!("Opening {} bundles…", plan.bundles.len()),
         });
         process_batch(
             transport,
@@ -421,7 +422,7 @@ where
     if !stop.load(Ordering::Relaxed) && !remaining_singles.is_empty() {
         if !plan.bundles.is_empty() {
             send(ClaimEvent::Status {
-                message: "核对 V 币余额并过滤捆绑包已包含的单品…".to_string(),
+                message: "Verifying V-Bucks balance & filtering bundle items…".to_string(),
             });
             let (shop2_res, mid_bal) = futures::future::join(
                 load_all_shops(transport, &cfg.extra_categories),
@@ -441,7 +442,7 @@ where
                 safety_aborted.store(true, Ordering::Relaxed);
                 stop.store(true, Ordering::Relaxed);
                 let msg = format!(
-                    "安全熔断：检测到 V 币余额从 {sb} 变为 {mb}，已立即中止后续领取！"
+                    "Safety stop: V-Bucks balance changed from {sb} to {mb}. Claiming aborted immediately."
                 );
                 send(ClaimEvent::Error {
                     message: msg.clone(),
@@ -467,13 +468,13 @@ where
                                 offer_id: offer.offer_id.clone(),
                                 title: offer.title.clone(),
                                 status: ItemStatus::ViaBundle,
-                                detail: Some("已随捆绑包入库".to_string()),
+                                detail: Some("Granted via bundle".to_string()),
                                 granted: 0,
                             });
                             continue;
                         }
                         if !updated.is_free_vbucks() {
-                            let reason = "已不再免费（已跳过）".to_string();
+                            let reason = "No longer free (skipped)".to_string();
                             if let Ok(mut s) = stats.lock() {
                                 s.failed.push(FailedItem {
                                     offer_id: offer.offer_id.clone(),
@@ -500,10 +501,7 @@ where
         // Phase 2: Claim remaining free singles & Jam Tracks.
         if !stop.load(Ordering::Relaxed) && !remaining_singles.is_empty() {
             send(ClaimEvent::Status {
-                message: format!(
-                    "第二阶段：领取剩余 {} 件单品与唱片…",
-                    remaining_singles.len()
-                ),
+                message: format!("Claiming {} remaining items & Jam Tracks…", remaining_singles.len()),
             });
             process_batch(
                 transport,
@@ -608,7 +606,7 @@ async fn process_batch<T, S>(
                         offer_id: offer.offer_id.clone(),
                         title: offer.title.clone(),
                         status: ItemStatus::AlreadyOwned,
-                        detail: Some("已在仓库中".to_string()),
+                        detail: Some("Already owned".to_string()),
                         granted: 0,
                     });
                 }
@@ -648,7 +646,7 @@ async fn claim_single<T: ShopTransport>(
 ) -> PurchaseOutcome {
     for attempt in 0..cfg.max_retries {
         if stop.load(Ordering::Relaxed) {
-            return PurchaseOutcome::Failed("已手动停止".to_string());
+            return PurchaseOutcome::Failed("Stopped".to_string());
         }
 
         let current_csrf = csrf_token
@@ -685,13 +683,13 @@ async fn claim_single<T: ShopTransport>(
                     transport.sleep_ms(backoff_ms).await;
                     continue;
                 }
-                return PurchaseOutcome::Failed(format!("限流/超时重试耗尽: {err}"));
+                return PurchaseOutcome::Failed(format!("Rate-limit/timeout retries exhausted: {err}"));
             }
             PurchaseOutcome::Failed(_) => return outcome,
         }
     }
 
-    PurchaseOutcome::Failed("Epic 要求放慢速度，请稍后重试".to_string())
+    PurchaseOutcome::Failed("Epic asked to slow down — please try again shortly".to_string())
 }
 
 async fn load_all_shops<T: ShopTransport>(
@@ -1069,7 +1067,7 @@ mod tests {
         };
 
         let err = futures::executor::block_on(run_claim(&transport, cfg, stop, |_| {})).unwrap_err();
-        assert!(err.contains("安全熔断"));
+        assert!(err.contains("Safety stop"));
         assert_eq!(transport.purchase_forms.lock().unwrap().len(), 1);
     }
 

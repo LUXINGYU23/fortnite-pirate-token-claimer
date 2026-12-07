@@ -4,6 +4,7 @@ import {
   computeLedgerStats,
   importLedgerJson,
   loadLedger,
+  removeLedgerItem,
 } from './ledger.js';
 
 const $ = (id) => document.getElementById(id);
@@ -58,14 +59,15 @@ const I18N = {
     generatedAt: '生成时间',
     emptyTitle: '账本里还没有记录',
     emptyBody:
-      '请先在 fortnite.com/item-shop 使用本扩展领取免费商品，或点击扩展顶部「补录今日已领」导入今日已拥有的免费物品。',
+      '请先在 fortnite.com/item-shop 使用本扩展领取免费商品，领取记录将自动累计到此账本。',
     kpiItems: '累计领取件数',
     kpiVbucks: '累计节省 V 币',
     kpiCash: '折合参考价值',
     kpiDays: '累计打卡天数',
     dailyChartTitle: '每日战利品与节省 V 币',
     catChartTitle: '分类价值分布',
-    priceDisclaimer: '* 折合现金价值按 13,500 V-Bucks ≈ $89.99 USD 标准档位估算，仅供参考。',
+    priceDisclaimer:
+      '* 按 Epic 折前原价累计（原本即免费的 0 V 币活动包记为 0 VB）；折合现金按 13,500 V-Bucks ≈ $89.99 USD 估算，仅供参考。',
     allCats: '全部分类',
     allGalleryTitle: '全部战利品封面画廊',
     periodRange: (a, b) => (a === b ? `统计日期：${a}` : `统计区间：${a} → ${b}`),
@@ -95,14 +97,15 @@ const I18N = {
     generatedAt: 'Generated',
     emptyTitle: 'Your loot ledger is empty',
     emptyBody:
-      'Claim free items on fortnite.com/item-shop using the extension, or click "Sync Owned" in the extension header to backfill today’s claimed items.',
+      'Claim free items on fortnite.com/item-shop using the extension and your loot history will be recorded here automatically.',
     kpiItems: 'Total Items Looted',
     kpiVbucks: 'Total V-Bucks Saved',
     kpiCash: 'Est. Value Saved',
     kpiDays: 'Active Days',
     dailyChartTitle: 'Daily Loot & V-Bucks Saved',
     catChartTitle: 'Value by Category',
-    priceDisclaimer: '* Cash equivalent estimated at standard 13,500 V-Bucks ≈ $89.99 USD rate.',
+    priceDisclaimer:
+      '* Calculated from Epic original pre-discount prices (natively 0 V-Bucks promotional items count as 0 VB). Cash equivalent estimated at 13,500 V-Bucks ≈ $89.99 USD.',
     allCats: 'All Categories',
     allGalleryTitle: 'Complete Cover-Art Gallery',
     periodRange: (a, b) => (a === b ? `Date: ${a}` : `Period: ${a} → ${b}`),
@@ -147,7 +150,7 @@ const els = {
   galleryRoot: $('gallery-root'),
 };
 
-let lang = localStorage.getItem('fpc_lang') === 'en' ? 'en' : 'zh';
+let lang = localStorage.getItem('fpc_lang') === 'zh' ? 'zh' : 'en';
 let theme = localStorage.getItem('fpc_report_theme') === 'light' ? 'light' : 'dark';
 let groupBy = 'date';
 let activeCategory = 'all';
@@ -221,6 +224,18 @@ function buildItemCard(item) {
   pill.className = 'item-cat-pill';
   pill.textContent = catName(item.category);
   cover.appendChild(pill);
+
+  const delBtn = document.createElement('button');
+  delBtn.type = 'button';
+  delBtn.className = 'item-del-btn no-print';
+  delBtn.textContent = '×';
+  delBtn.title = lang === 'zh' ? '从账本移除此条' : 'Remove from ledger';
+  delBtn.addEventListener('click', async (e) => {
+    e.stopPropagation();
+    await removeLedgerItem(item.offerId);
+    await reloadData();
+  });
+  cover.appendChild(delBtn);
 
   const info = document.createElement('div');
   info.className = 'item-info';

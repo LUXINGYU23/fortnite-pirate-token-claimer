@@ -69,6 +69,15 @@ export async function clearLedger() {
   return fresh;
 }
 
+export async function removeLedgerItem(offerId) {
+  const ledger = await loadLedger();
+  if (ledger.items && Object.prototype.hasOwnProperty.call(ledger.items, offerId)) {
+    delete ledger.items[offerId];
+    await saveLedger(ledger);
+  }
+  return ledger;
+}
+
 /**
  * Records claimed/viaBundle items from a run into the persistent ledger.
  * Returns { ledger, newlyAddedCount, newlyAddedVbucks }.
@@ -105,7 +114,8 @@ export async function recordClaimRun(entries, runMeta = null) {
     } else {
       // Enrich cover art / price / colors if previously missing, keep original date.
       if (!prev.imageUrl && item.imageUrl) prev.imageUrl = item.imageUrl;
-      if (!prev.basePrice && item.basePrice) prev.basePrice = Math.max(0, Number(item.basePrice) || 0);
+      const incomingPrice = Math.max(0, Number(item.basePrice) || 0);
+      if (incomingPrice > (prev.basePrice || 0)) prev.basePrice = incomingPrice;
       if (!prev.color1 && item.color1) prev.color1 = item.color1;
       if (!prev.color2 && item.color2) prev.color2 = item.color2;
       if (prev.status === 'synced' && item.status && item.status !== 'synced') {
@@ -129,18 +139,6 @@ export async function recordClaimRun(entries, runMeta = null) {
 
   await saveLedger(ledger);
   return { ledger, newlyAddedCount, newlyAddedVbucks };
-}
-
-/**
- * Backfills already-owned 0 V-Bucks items from today's live shop snapshot
- * (useful for items claimed before v0.4.0 or manually in-game).
- */
-export async function syncOwnedFreeItems(ownedFreeItems) {
-  const mapped = (ownedFreeItems || []).map((o) => ({
-    ...o,
-    status: 'synced',
-  }));
-  return recordClaimRun(mapped, null);
 }
 
 /**

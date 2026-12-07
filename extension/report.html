@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN" data-theme="dark">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -11,27 +11,27 @@
   <header class="toolbar no-print">
     <div class="tb-left">
       <img src="icons/icon32.png" width="24" height="24" alt="" class="tb-logo" />
-      <strong class="tb-title" data-i18n="tbTitle">海盗战利品账本 &amp; PDF 报告</strong>
+      <strong class="tb-title" data-i18n="tbTitle">Pirate Loot Ledger &amp; PDF Report</strong>
       <span id="prep-status" class="prep-status" hidden></span>
     </div>
 
     <div class="tb-right">
-      <input id="search-input" type="search" class="tb-search" placeholder="搜索饰品名称…" />
+      <input id="search-input" type="search" class="tb-search" placeholder="Search cosmetics…" />
 
       <div class="seg-group" id="seg-group-by" role="group">
-        <button type="button" class="seg is-active" data-group="date" data-i18n="groupDate">按日期</button>
-        <button type="button" class="seg" data-group="category" data-i18n="groupCat">按分类</button>
-        <button type="button" class="seg" data-group="all" data-i18n="groupAll">全部墙</button>
+        <button type="button" class="seg is-active" data-group="date" data-i18n="groupDate">By Date</button>
+        <button type="button" class="seg" data-group="category" data-i18n="groupCat">By Category</button>
+        <button type="button" class="seg" data-group="all" data-i18n="groupAll">All Gallery</button>
       </div>
 
-      <button id="btn-theme" type="button" class="tb-btn" data-i18n="themeLight">浅色省墨</button>
-      <button id="btn-lang" type="button" class="tb-btn">EN</button>
+      <button id="btn-theme" type="button" class="tb-btn" data-i18n="themeLight">Light Print</button>
+      <button id="btn-lang" type="button" class="tb-btn">中文</button>
       <button id="btn-export-csv" type="button" class="tb-btn">CSV</button>
-      <button id="btn-export-json" type="button" class="tb-btn" data-i18n="exportJson">备份 JSON</button>
-      <button id="btn-import-json" type="button" class="tb-btn" data-i18n="importJson">导入 JSON</button>
+      <button id="btn-export-json" type="button" class="tb-btn" data-i18n="exportJson">Backup JSON</button>
+      <button id="btn-import-json" type="button" class="tb-btn" data-i18n="importJson">Import JSON</button>
       <input id="file-import" type="file" accept="application/json,.json" hidden />
-      <button id="btn-clear" type="button" class="tb-btn tb-btn-danger" data-i18n="clearLedger">清空</button>
-      <button id="btn-export-pdf" type="button" class="tb-btn tb-btn-pdf" data-i18n="exportPdf">📄 导出 PDF 报告</button>
+      <button id="btn-clear" type="button" class="tb-btn tb-btn-danger" data-i18n="clearLedger">Clear</button>
+      <button id="btn-export-pdf" type="button" class="tb-btn tb-btn-pdf" data-i18n="exportPdf">📄 Export PDF Report</button>
     </div>
   </header>
 
@@ -74,9 +74,9 @@
 
     <!-- Empty State -->
     <section id="empty-state" class="empty-state" hidden>
-      <h2 data-i18n="emptyTitle">账本里还没有记录</h2>
+      <h2 data-i18n="emptyTitle">Your loot ledger is empty</h2>
       <p data-i18n="emptyBody">
-        请先在 fortnite.com/item-shop 使用本扩展领取免费商品，或点击扩展顶部「补录今日已领」导入今日已拥有的免费物品。
+        Claim free items on fortnite.com/item-shop using the extension and your loot history will be recorded here automatically.
       </p>
     </section>
 

@@ -219,7 +219,93 @@ fn json_as_i64(val: &Value) -> Option<i64> {
     {
         return Some(f as i64);
     }
+    if let Some(s) = val.as_str() {
+        let cleaned: String = s.chars().filter(|c| c.is_ascii_digit() || *c == '-').collect();
+        if !cleaned.is_empty() {
+            return cleaned.parse::<i64>().ok();
+        }
+    }
     None
+}
+
+const ORIGINAL_PRICE_KEYS: &[&str] = &[
+    "regularPrice",
+    "basePrice",
+    "originalPrice",
+    "strikeoutPrice",
+    "fullPrice",
+    "listPrice",
+    "undiscountedPrice",
+    "preDiscountPrice",
+    "previousPrice",
+    "bundleRegularPrice",
+    "totalPrice",
+    "discountPrice",
+    "regular",
+    "base",
+    "original",
+];
+
+/// Extracts the best pre-discount original V-Bucks price from `pricing` and
+/// optionally the parent offer/bundle object (falling back to summing nested
+/// child item prices when a dynamic bundle reports `basePrice: 0`).
+fn extract_original_price(
+    pricing: &serde_json::Map<String, Value>,
+    offer_obj: Option<&serde_json::Map<String, Value>>,
+) -> i64 {
+    let mut best = 0i64;
+    for key in ORIGINAL_PRICE_KEYS {
+        if let Some(p) = pricing.get(*key).and_then(json_as_i64)
+            && p > best
+        {
+            best = p;
+        }
+        if let Some(obj) = offer_obj
+            && let Some(p) = obj.get(*key).and_then(json_as_i64)
+            && p > best
+        {
+            best = p;
+        }
+    }
+    if best > 0 {
+        return best;
+    }
+    if let Some(fp) = pricing.get("finalPrice").and_then(json_as_i64)
+        && fp > 0
+    {
+        return fp;
+    }
+    // Fallback for dynamic bundles whose outer price is 0: sum nested item prices if present.
+    if let Some(obj) = offer_obj {
+        for arr_key in ["items", "bundleItems", "containedItems", "grants"] {
+            if let Some(arr) = obj.get(arr_key).and_then(Value::as_array) {
+                let mut sum = 0i64;
+                for child in arr {
+                    if let Some(cm) = child.as_object() {
+                        if let Some(cp) = cm.get("pricing").and_then(Value::as_object) {
+                            let child_p = extract_original_price(cp, Some(cm));
+                            if child_p > 0 {
+                                sum += child_p;
+                                continue;
+                            }
+                        }
+                        for key in ORIGINAL_PRICE_KEYS {
+                            if let Some(p) = cm.get(*key).and_then(json_as_i64)
+                                && p > 0
+                            {
+                                sum += p;
+                                break;
+                            }
+                        }
+                    }
+                }
+                if sum > 0 {
+                    return sum;
+                }
+            }
+        }
+    }
+    0
 }
 
 /// Validates a single-segment category slug (e.g. `jam-tracks`, `kicks`, `vehicles`).
@@ -419,10 +505,7 @@ fn parse_wrapped_offer(entry: &Value, default_asset_type: Option<&str>) -> Optio
         .and_then(Value::as_str)
         .map(ToString::to_string);
     let final_price = pricing.get("finalPrice").and_then(json_as_i64);
-    let base_price = pricing
-        .get("basePrice")
-        .and_then(json_as_i64)
-        .unwrap_or(0);
+    let base_price = extract_original_price(pricing, Some(sale)).max(extract_original_price(pricing, Some(obj)));
     let image_url = obj
         .get("media")
         .and_then(|m| m.get("albumArtUrl"))
@@ -504,6 +587,9 @@ pub fn merge_offer_lists(lists: Vec<Vec<Offer>>) -> Vec<Offer> {
                 if existing.title == existing.offer_id && offer.title != offer.offer_id {
                     existing.title = offer.title;
                 }
+                if offer.base_price > existing.base_price {
+                    existing.base_price = offer.base_price;
+                }
             } else {
                 order.push(offer.offer_id.clone());
                 map.insert(offer.offer_id.clone(), offer);
@@ -554,10 +640,7 @@ fn walk_value(val: &Value, depth: usize, seen_ids: &mut HashSet<String>, out: &m
                         .and_then(Value::as_str)
                         .map(ToString::to_string);
                     let final_price = pricing.get("finalPrice").and_then(json_as_i64);
-                    let base_price = pricing
-                        .get("basePrice")
-                        .and_then(json_as_i64)
-                        .unwrap_or(0);
+                    let base_price = extract_original_price(pricing, Some(map));
                     let image_url = extract_thumb(map.get("image"));
                     let color1 = map
                         .get("color1")
@@ -754,7 +837,7 @@ mod tests {
                             "title": "Small Bundle",
                             "assetType": "dynamicbundle",
                             "ownershipStatus": "notOwned",
-                            "pricing": { "currencyType": "MtxCurrency", "finalPrice": 0, "basePrice": 1500 }
+                            "pricing": { "currencyType": "MtxCurrency", "finalPrice": 0, "basePrice": 0, "regularPrice": "1,500" }
                         },
                         {
                             "offerId": "bundle_big",

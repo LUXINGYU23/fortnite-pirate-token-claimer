@@ -8,7 +8,6 @@ import {
   computeLedgerStats,
   loadLedger,
   recordClaimRun,
-  syncOwnedFreeItems,
 } from './ledger.js';
 
 const SHOP_URL = 'https://www.fortnite.com/item-shop';
@@ -77,11 +76,8 @@ const I18N = {
     saveList: '保存 .txt',
     pdfReport: '战利品报告 / PDF',
     viewReport: '报告 / PDF',
-    syncOwned: '补录今日已领',
-    syncedToast: (n) => `已补录 ${n} 件`,
     ledgerBanner: (items, vb, days) =>
       `累计已领 ${items.toLocaleString()} 件 · 共省 ${vb.toLocaleString()} V 币（${days} 天）`,
-    ledgerEmptySync: (n) => `检测到今日已领 ${n} 件免费商品，可一键补录进累计账本`,
     tryAgain: '重试剩余',
     backPicker: '返回分类',
     done: '完成',
@@ -138,11 +134,8 @@ const I18N = {
     saveList: 'Save .txt',
     pdfReport: 'PDF Report',
     viewReport: 'Report / PDF',
-    syncOwned: 'Sync Owned',
-    syncedToast: (n) => `Synced +${n}`,
     ledgerBanner: (items, vb, days) =>
       `Total looted: ${items.toLocaleString()} items · Saved ${vb.toLocaleString()} V-Bucks (${days}d)`,
-    ledgerEmptySync: (n) => `${n} owned free items today can be synced to your ledger`,
     tryAgain: 'Try again',
     backPicker: 'Categories',
     done: 'Done',
@@ -190,7 +183,6 @@ const els = {
   btnCloseModal: $('btn-close-modal'),
   ledgerStrip: $('ledger-strip'),
   ledgerSummaryText: $('ledger-summary-text'),
-  btnSyncOwned: $('btn-sync-owned'),
   btnStripReport: $('btn-strip-report'),
   settingsDrawer: $('settings-drawer'),
   segConcurrency: $('seg-concurrency'),
@@ -245,7 +237,7 @@ if (isModalMode) {
   els.btnCloseModal.hidden = false;
 }
 
-let lang = localStorage.getItem('fpc_lang') === 'en' ? 'en' : 'zh';
+let lang = localStorage.getItem('fpc_lang') === 'zh' ? 'zh' : 'en';
 let concurrency = Number(localStorage.getItem('fpc_conc')) || 2;
 let delayMs = localStorage.getItem('fpc_delay') != null ? Number(localStorage.getItem('fpc_delay')) : 250;
 let skipPicker = localStorage.getItem('fpc_skip_picker') === '1';
@@ -356,8 +348,6 @@ function openReportTab() {
 async function refreshLedgerStrip() {
   const ledger = await loadLedger();
   const stats = computeLedgerStats(ledger);
-  const ownedToday = lastInspection?.ownedFreeItems || [];
-  const unsyncedCount = ownedToday.filter((o) => !ledger.items[o.offerId]).length;
 
   if (stats.totalItems > 0) {
     els.ledgerStrip.hidden = false;
@@ -366,15 +356,6 @@ async function refreshLedgerStrip() {
       stats.totalVbucks,
       Math.max(1, stats.daysCount)
     );
-    els.btnSyncOwned.hidden = unsyncedCount === 0;
-    if (unsyncedCount > 0) {
-      els.btnSyncOwned.textContent = `${t().syncOwned} (+${unsyncedCount})`;
-    }
-  } else if (unsyncedCount > 0) {
-    els.ledgerStrip.hidden = false;
-    els.ledgerSummaryText.textContent = t().ledgerEmptySync(unsyncedCount);
-    els.btnSyncOwned.hidden = false;
-    els.btnSyncOwned.textContent = `${t().syncOwned} (+${unsyncedCount})`;
   } else {
     els.ledgerStrip.hidden = true;
   }
@@ -756,7 +737,8 @@ function handleClaimEvent(ev) {
       if (ev.status !== 'working') {
         doneTargets += 1;
         updateProgressBar();
-        if (ev.status === 'claimed' || ev.status === 'viaBundle' || ev.status === 'alreadyOwned') {
+        // Only record genuinely newly acquired items (`claimed` and `viaBundle`), never pre-owned `alreadyOwned`.
+        if (ev.status === 'claimed' || ev.status === 'viaBundle') {
           claimedLog.push({
             title: ev.title,
             offerId: ev.offerId,
@@ -1032,17 +1014,6 @@ async function startClaim(dryRun) {
 els.btnOpenReport.addEventListener('click', openReportTab);
 els.btnStripReport.addEventListener('click', openReportTab);
 els.btnPdfReport.addEventListener('click', openReportTab);
-els.btnSyncOwned.addEventListener('click', async () => {
-  if (!lastInspection?.ownedFreeItems?.length) return;
-  els.btnSyncOwned.disabled = true;
-  try {
-    const res = await syncOwnedFreeItems(lastInspection.ownedFreeItems);
-    els.btnSyncOwned.textContent = t().syncedToast(res.newlyAddedCount);
-    setTimeout(refreshLedgerStrip, 900);
-  } finally {
-    els.btnSyncOwned.disabled = false;
-  }
-});
 
 els.btnSettings.addEventListener('click', () => {
   els.settingsDrawer.hidden = !els.settingsDrawer.hidden;
