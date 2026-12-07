@@ -4,6 +4,12 @@ import init, {
   run_claim,
   whitelisted_endpoints,
 } from './pkg/fortnite_pirate_wasm.js';
+import {
+  computeLedgerStats,
+  loadLedger,
+  recordClaimRun,
+  syncOwnedFreeItems,
+} from './ledger.js';
 
 const SHOP_URL = 'https://www.fortnite.com/item-shop';
 const $ = (id) => document.getElementById(id);
@@ -68,7 +74,14 @@ const I18N = {
     skipNextTime: '下次跳过选择页直接领取',
     cancel: '取消',
     stop: '停止',
-    saveList: '保存清单',
+    saveList: '保存 .txt',
+    pdfReport: '战利品报告 / PDF',
+    viewReport: '报告 / PDF',
+    syncOwned: '补录今日已领',
+    syncedToast: (n) => `已补录 ${n} 件`,
+    ledgerBanner: (items, vb, days) =>
+      `累计已领 ${items.toLocaleString()} 件 · 共省 ${vb.toLocaleString()} V 币（${days} 天）`,
+    ledgerEmptySync: (n) => `检测到今日已领 ${n} 件免费商品，可一键补录进累计账本`,
     tryAgain: '重试剩余',
     backPicker: '返回分类',
     done: '完成',
@@ -122,7 +135,14 @@ const I18N = {
     skipNextTime: 'Skip this screen next time',
     cancel: 'Cancel',
     stop: 'Stop',
-    saveList: 'Save list',
+    saveList: 'Save .txt',
+    pdfReport: 'PDF Report',
+    viewReport: 'Report / PDF',
+    syncOwned: 'Sync Owned',
+    syncedToast: (n) => `Synced +${n}`,
+    ledgerBanner: (items, vb, days) =>
+      `Total looted: ${items.toLocaleString()} items · Saved ${vb.toLocaleString()} V-Bucks (${days}d)`,
+    ledgerEmptySync: (n) => `${n} owned free items today can be synced to your ledger`,
     tryAgain: 'Try again',
     backPicker: 'Categories',
     done: 'Done',
@@ -163,10 +183,15 @@ const els = {
   heroEmblem: $('hero-emblem'),
   connDot: $('conn-dot'),
   connLabel: $('conn-label'),
+  btnOpenReport: $('btn-open-report'),
   btnSettings: $('btn-settings'),
   btnLang: $('btn-lang'),
   btnRefresh: $('btn-refresh'),
   btnCloseModal: $('btn-close-modal'),
+  ledgerStrip: $('ledger-strip'),
+  ledgerSummaryText: $('ledger-summary-text'),
+  btnSyncOwned: $('btn-sync-owned'),
+  btnStripReport: $('btn-strip-report'),
   settingsDrawer: $('settings-drawer'),
   segConcurrency: $('seg-concurrency'),
   segDelay: $('seg-delay'),
@@ -209,6 +234,7 @@ const els = {
   notCoveredDrawerList: $('notcovered-drawer-list'),
   tileWall: $('tile-wall'),
   btnStop: $('btn-stop'),
+  btnPdfReport: $('btn-pdf-report'),
   btnSaveList: $('btn-save-list'),
   btnTryAgain: $('btn-try-again'),
   btnBackPicker: $('btn-back-picker'),
@@ -317,6 +343,43 @@ async function makeTransportRequest(method, path, body) {
 }
 
 // ============ UI Helpers ============
+function openReportTab() {
+  if (chrome?.runtime?.sendMessage) {
+    chrome.runtime.sendMessage({ type: 'fpc:openReport' }).catch(() => {
+      window.open(chrome.runtime.getURL('report.html'), '_blank');
+    });
+  } else {
+    window.open('report.html', '_blank');
+  }
+}
+
+async function refreshLedgerStrip() {
+  const ledger = await loadLedger();
+  const stats = computeLedgerStats(ledger);
+  const ownedToday = lastInspection?.ownedFreeItems || [];
+  const unsyncedCount = ownedToday.filter((o) => !ledger.items[o.offerId]).length;
+
+  if (stats.totalItems > 0) {
+    els.ledgerStrip.hidden = false;
+    els.ledgerSummaryText.textContent = t().ledgerBanner(
+      stats.totalItems,
+      stats.totalVbucks,
+      Math.max(1, stats.daysCount)
+    );
+    els.btnSyncOwned.hidden = unsyncedCount === 0;
+    if (unsyncedCount > 0) {
+      els.btnSyncOwned.textContent = `${t().syncOwned} (+${unsyncedCount})`;
+    }
+  } else if (unsyncedCount > 0) {
+    els.ledgerStrip.hidden = false;
+    els.ledgerSummaryText.textContent = t().ledgerEmptySync(unsyncedCount);
+    els.btnSyncOwned.hidden = false;
+    els.btnSyncOwned.textContent = `${t().syncOwned} (+${unsyncedCount})`;
+  } else {
+    els.ledgerStrip.hidden = true;
+  }
+}
+
 function applyLang() {
   document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
   els.btnLang.textContent = lang === 'zh' ? 'EN' : '中文';
@@ -326,6 +389,7 @@ function applyLang() {
     if (typeof t()[key] === 'string') node.textContent = t()[key];
   });
   if (lastInspection && !els.stagePick.hidden) renderPicker();
+  refreshLedgerStrip();
 }
 
 function syncSegButtons(container, activeVal) {
@@ -699,6 +763,11 @@ function handleClaimEvent(ev) {
             status: ev.status,
             basePrice: meta?.basePrice || 0,
             category: meta?.category || 'other',
+            isBundle: Boolean(meta?.isBundle),
+            isJamTrack: Boolean(meta?.isJamTrack),
+            imageUrl: meta?.imageUrl || null,
+            color1: meta?.color1 || null,
+            color2: meta?.color2 || null,
           });
         }
       }
@@ -723,8 +792,19 @@ function renderVictory(report) {
   els.btnStop.hidden = true;
   els.btnDone.hidden = false;
   els.btnBackPicker.hidden = false;
+  els.btnPdfReport.hidden = false;
   els.btnSaveList.hidden = claimedLog.length === 0;
   els.btnTryAgain.hidden = !(report.stopped || report.failed?.length);
+
+  if (!report.dryRun && claimedLog.length > 0) {
+    recordClaimRun(claimedLog, {
+      claimedCount: report.claimed,
+      viaBundleCount: report.viaBundle + report.alreadyOwned,
+      durationSec: sec,
+    })
+      .then(refreshLedgerStrip)
+      .catch(() => {});
+  }
 
   if (report.dryRun) {
     els.theaterTitle.textContent = t().theaterDryRun;
@@ -871,6 +951,7 @@ async function refreshState(forcePicker = false) {
     const info = await inspect_shop(discoveredCategories, makeTransportRequest, sleep);
     lastInspection = info;
     renderRoutes(info.scannedRoutes);
+    await refreshLedgerStrip();
 
     if (!info.loggedIn) {
       showNoticeStage(t().signInTitle, t().signInSub, { retry: true });
@@ -914,6 +995,7 @@ async function startClaim(dryRun) {
 
   els.btnStop.hidden = false;
   els.btnStop.disabled = false;
+  els.btnPdfReport.hidden = true;
   els.btnSaveList.hidden = true;
   els.btnTryAgain.hidden = true;
   els.btnBackPicker.hidden = true;
@@ -947,6 +1029,21 @@ async function startClaim(dryRun) {
 }
 
 // ============ Event Wiring ============
+els.btnOpenReport.addEventListener('click', openReportTab);
+els.btnStripReport.addEventListener('click', openReportTab);
+els.btnPdfReport.addEventListener('click', openReportTab);
+els.btnSyncOwned.addEventListener('click', async () => {
+  if (!lastInspection?.ownedFreeItems?.length) return;
+  els.btnSyncOwned.disabled = true;
+  try {
+    const res = await syncOwnedFreeItems(lastInspection.ownedFreeItems);
+    els.btnSyncOwned.textContent = t().syncedToast(res.newlyAddedCount);
+    setTimeout(refreshLedgerStrip, 900);
+  } finally {
+    els.btnSyncOwned.disabled = false;
+  }
+});
+
 els.btnSettings.addEventListener('click', () => {
   els.settingsDrawer.hidden = !els.settingsDrawer.hidden;
 });

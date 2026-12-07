@@ -1,15 +1,15 @@
 {
   "manifest_version": 3,
   "name": "Fortnite Pirate Claimer (Rust/WASM)",
-  "version": "0.3.0",
-  "description": "Open-source Rust/WASM interactive theater modal & Side Panel extension for claiming 0 V-Bucks Pirate Shop Token items on fortnite.com.",
+  "version": "0.4.0",
+  "description": "Open-source Rust/WASM interactive theater modal, multi-day loot ledger & visual PDF report extension for Fortnite Pirate Shop Token.",
   "icons": {
     "16": "icons/icon16.png",
     "32": "icons/icon32.png",
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
   },
-  "permissions": ["sidePanel"],
+  "permissions": ["sidePanel", "storage"],
   "host_permissions": ["https://www.fortnite.com/*"],
   "content_security_policy": {
     "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
@@ -20,6 +20,7 @@
         "panel.html",
         "panel.css",
         "panel.js",
+        "ledger.js",
         "pkg/*",
         "icons/*"
       ],

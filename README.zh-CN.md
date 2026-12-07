@@ -67,7 +67,7 @@
 </table>
 
 > [!NOTE]
-> 仅在本地复用浏览器已登录的 `www.fortnite.com` 会话，扩展权限最小化（`sidePanel` + `https://www.fortnite.com/*`），硬编码 `expectedTotalPrice=0`，不向第三方服务器发起任何请求。
+> 仅在本地复用浏览器已登录的 `www.fortnite.com` 会话，扩展权限最小化（`sidePanel`、本地多日账本 `storage` 与 `https://www.fortnite.com/*`），硬编码 `expectedTotalPrice=0`，不向第三方服务器发起任何请求。
 
 ---
 
@@ -119,7 +119,7 @@ sequenceDiagram
 | **路径白名单与二次校验** | [`extension/content.js`](extension/content.js) | 仅放行只读商城/唱片/分类/CSRF/余额 `GET` 路径与 1 个 `POST` 路径（`/item-shop/purchase.data`）；拦截一切多余字段及 `expectedTotalPrice !== "0"`。 |
 | **下单表单构造** | [`crates/core/src/protocol.rs`](crates/core/src/protocol.rs) | `build_free_purchase_form()` 硬编码 `expectedTotalPrice=0`，仅发送必要参数。 |
 | **V 币余额安全熔断** | [`crates/core/src/engine.rs`](crates/core/src/engine.rs) | 启动前记录余额，捆绑包领完后复查，若 `mid_bal < start_bal` 立即熔断报错中止。 |
-| **扩展最小权限** | [`extension/manifest.json`](extension/manifest.json) | 仅声明 `sidePanel` 与 `https://www.fortnite.com/*`。 |
+| **扩展最小权限** | [`extension/manifest.json`](extension/manifest.json) | 仅声明 `sidePanel`、本地账本 `storage` 与 `https://www.fortnite.com/*`。 |
 
 <details>
 <summary><b>查看 <code>www.fortnite.com</code> 白名单接口</b></summary>
@@ -146,7 +146,7 @@ sequenceDiagram
    - 自由勾选想要领取的分类（捆绑包、皮肤、表情、唱片、球鞋、载具配件等），实时查看估算总 V 币价值；
    - 可在右上角 `⚙` 调整并发数、请求间隔或先运行 **Dry Run 预览**；
    - 点击 **领取 N 件商品** 观看 8 列稀有度网格逐格点亮（随时按 `Esc` 或点「停止」安全中止）。
-7. 完成后可点击 **保存清单** 导出本次领取记录，再点 **完成** 刷新商城页！
+7. 完成后可随时点击 **战利品报告 / PDF**（或顶部 `📊` 图标）打开 **14 天累计战利品账本 & 视觉封面 PDF 报告页**（支持按日期/分类统计省下的总 V 币与折合价值、一键「补录今日已领」、暗黑/浅色高清 PDF 导出、JSON 备份恢复及 CSV 导出），最后点 **完成** 刷新商城页！
 
 ---
 

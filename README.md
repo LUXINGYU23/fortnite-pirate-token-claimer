@@ -67,7 +67,7 @@ When you unlock Fortnite's ultra-rare **Pirate Shop Access Token**, eligible V-B
 </table>
 
 > [!NOTE]
-> Runs strictly locally in your browser using your existing `www.fortnite.com` session with minimal permissions (`sidePanel` + `https://www.fortnite.com/*`), hardcoded `expectedTotalPrice=0`, and no external network requests.
+> Runs strictly locally in your browser using your existing `www.fortnite.com` session with minimal permissions (`sidePanel`, `storage` for the local multi-day loot ledger, and `https://www.fortnite.com/*`), hardcoded `expectedTotalPrice=0`, and no external network requests.
 
 ---
 
@@ -119,7 +119,7 @@ sequenceDiagram
 | **Whitelist & Double Guard** | [`extension/content.js`](extension/content.js) | Allows only read-only shop/jam-tracks/category/csrf/profile `GET` paths and 1 `POST` path (`/item-shop/purchase.data`). Rejects any extra form field and blocks any `expectedTotalPrice !== "0"`. |
 | **Form Builder** | [`crates/core/src/protocol.rs`](crates/core/src/protocol.rs) | `build_free_purchase_form()` hardcodes `expectedTotalPrice=0` with minimal required fields. |
 | **V-Bucks Circuit Breaker** | [`crates/core/src/engine.rs`](crates/core/src/engine.rs) | Records initial balance, re-checks mid-run after bundles, aborts immediately if `mid_bal < start_bal`. |
-| **Permissions** | [`extension/manifest.json`](extension/manifest.json) | Only `sidePanel` permission and `https://www.fortnite.com/*` host permission. |
+| **Permissions** | [`extension/manifest.json`](extension/manifest.json) | Only `sidePanel`, local `storage` (multi-day loot ledger), and `https://www.fortnite.com/*` host permission. |
 
 <details>
 <summary><b>View the whitelisted endpoints on <code>www.fortnite.com</code></b></summary>
@@ -146,7 +146,7 @@ sequenceDiagram
    - Toggle which categories to claim (Bundles, Outfits, Emotes, Jam Tracks, Kicks, Car Cosmetics, etc.) and see the estimated V-Bucks value;
    - Adjust **Concurrency** / **Request Delay** or run **Dry Run** via the top-right `⚙` settings button;
    - Click **Claim N items** and watch the tile wall light up (press `Esc` or **Stop** at any time).
-7. When finished, optionally click **Save list** to export your receipt, then **Done** to reload the shop!
+7. When finished, click **PDF Report** (or the top `📊` icon anytime) to open the **14-Day Loot Ledger & Visual Cover-Art PDF Studio** (supports daily & category charts, one-click **Sync Owned** backfill, Dark/Light PDF export, JSON backup/restore, and CSV export), then click **Done** to reload the shop!
 
 ---
 

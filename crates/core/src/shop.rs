@@ -324,6 +324,7 @@ pub struct ShopSnapshot {
 pub struct ClaimPlan {
     pub bundles: Vec<Offer>,
     pub singles: Vec<Offer>,
+    pub owned_free: Vec<Offer>,
     pub not_covered: Vec<Offer>,
     pub already_owned: usize,
     pub free_jam_tracks: usize,
@@ -649,6 +650,7 @@ pub fn build_claim_plan(
 ) -> ClaimPlan {
     let mut bundles = Vec::new();
     let mut singles = Vec::new();
+    let mut owned_free = Vec::new();
     let mut not_covered = Vec::new();
     let mut already_owned = 0usize;
     let mut free_jam_tracks = 0usize;
@@ -661,6 +663,9 @@ pub fn build_claim_plan(
         }
         if offer.is_owned() {
             already_owned += 1;
+            if offer.is_free_vbucks() {
+                owned_free.push(offer.clone());
+            }
             continue;
         }
         if offer.is_free_vbucks() {
@@ -712,6 +717,7 @@ pub fn build_claim_plan(
     ClaimPlan {
         bundles,
         singles,
+        owned_free,
         not_covered,
         already_owned,
         free_jam_tracks,

@@ -142,6 +142,60 @@ body.is-modal .shell {
 }
 .ico-btn:hover:not(:disabled) { background: rgba(244, 114, 182, 0.18); border-color: rgba(244, 114, 182, 0.5); }
 .ico-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.ico-btn-gold {
+  background: rgba(245, 158, 11, 0.16);
+  border-color: rgba(250, 204, 21, 0.45);
+}
+
+/* Cumulative Multi-Day Ledger Strip */
+.ledger-strip {
+  position: relative;
+  z-index: 3;
+  margin: 4px 18px 2px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: rgba(245, 158, 11, 0.09);
+  border: 1px solid rgba(250, 204, 21, 0.28);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+
+.ledger-summary-text {
+  font-size: 11px;
+  font-weight: 700;
+  color: #fde68a;
+}
+
+.ledger-strip-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mini-btn-gold {
+  background: rgba(245, 158, 11, 0.2);
+  border-color: rgba(250, 204, 21, 0.45);
+  color: #fef08a;
+}
+
+.mini-btn-pink {
+  background: rgba(236, 72, 153, 0.2);
+  border-color: rgba(244, 114, 182, 0.45);
+  color: #fbcfe8;
+}
+
+.btn-gold-outline {
+  background: rgba(245, 158, 11, 0.18);
+  color: #fef08a;
+  border: 1px solid rgba(250, 204, 21, 0.48);
+}
+.btn-gold-outline:hover:not(:disabled) {
+  background: rgba(245, 158, 11, 0.28);
+}
 
 /* Settings Drawer */
 .settings-drawer {

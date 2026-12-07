@@ -21,6 +21,7 @@
         <span class="rust-chip">Rust·WASM</span>
       </div>
       <div class="topbar-right">
+        <button id="btn-open-report" class="ico-btn ico-btn-gold" title="Loot Ledger & PDF Report / 累计账本与 PDF 报告">📊</button>
         <button id="btn-settings" class="ico-btn" title="Settings / 设置">⚙</button>
         <button id="btn-lang" class="ico-btn" title="Switch Language">EN</button>
         <button id="btn-refresh" class="ico-btn" title="Refresh / 刷新">↻</button>
@@ -101,6 +102,15 @@
         <path d="M67 16 l1.8 4.2 4.2 1.8 -4.2 1.8 -1.8 4.2 -1.8 -4.2 -4.2 -1.8 4.2 -1.8z" fill="#fef08a"/>
         <circle cx="13" cy="21" r="2.2" fill="#f472b6"/>
       </svg>
+    </div>
+
+    <!-- Cumulative Multi-Day Loot Ledger Strip -->
+    <div id="ledger-strip" class="ledger-strip" hidden>
+      <span id="ledger-summary-text" class="ledger-summary-text"></span>
+      <div class="ledger-strip-actions">
+        <button id="btn-sync-owned" type="button" class="mini-btn mini-btn-pink" hidden data-i18n="syncOwned">补录今日已领</button>
+        <button id="btn-strip-report" type="button" class="mini-btn mini-btn-gold" data-i18n="viewReport">战利品报告 / PDF</button>
+      </div>
     </div>
 
     <!-- ============ LOADING / NOTICE STAGE ============ -->
@@ -194,6 +204,7 @@
         <button id="btn-stop" class="btn btn-ghost btn-stop">
           <span data-i18n="stop">停止</span> <kbd>Esc</kbd>
         </button>
+        <button id="btn-pdf-report" class="btn btn-gold-outline" hidden data-i18n="pdfReport">战利品报告 / PDF</button>
         <button id="btn-save-list" class="btn btn-ghost" hidden data-i18n="saveList">保存清单</button>
         <button id="btn-try-again" class="btn btn-ghost" hidden data-i18n="tryAgain">重试剩余</button>
         <button id="btn-back-picker" class="btn btn-ghost" hidden data-i18n="backPicker">返回分类</button>

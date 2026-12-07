@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Fortnite Pirate Claimer — Loot Report &amp; PDF Export</title>
+  <link rel="stylesheet" href="report.css" />
+</head>
+<body>
+  <!-- Sticky Controls Toolbar (hidden automatically when printing/exporting PDF) -->
+  <header class="toolbar no-print">
+    <div class="tb-left">
+      <img src="icons/icon32.png" width="24" height="24" alt="" class="tb-logo" />
+      <strong class="tb-title" data-i18n="tbTitle">海盗战利品账本 &amp; PDF 报告</strong>
+      <span id="prep-status" class="prep-status" hidden></span>
+    </div>
+
+    <div class="tb-right">
+      <input id="search-input" type="search" class="tb-search" placeholder="搜索饰品名称…" />
+
+      <div class="seg-group" id="seg-group-by" role="group">
+        <button type="button" class="seg is-active" data-group="date" data-i18n="groupDate">按日期</button>
+        <button type="button" class="seg" data-group="category" data-i18n="groupCat">按分类</button>
+        <button type="button" class="seg" data-group="all" data-i18n="groupAll">全部墙</button>
+      </div>
+
+      <button id="btn-theme" type="button" class="tb-btn" data-i18n="themeLight">浅色省墨</button>
+      <button id="btn-lang" type="button" class="tb-btn">EN</button>
+      <button id="btn-export-csv" type="button" class="tb-btn">CSV</button>
+      <button id="btn-export-json" type="button" class="tb-btn" data-i18n="exportJson">备份 JSON</button>
+      <button id="btn-import-json" type="button" class="tb-btn" data-i18n="importJson">导入 JSON</button>
+      <input id="file-import" type="file" accept="application/json,.json" hidden />
+      <button id="btn-clear" type="button" class="tb-btn tb-btn-danger" data-i18n="clearLedger">清空</button>
+      <button id="btn-export-pdf" type="button" class="tb-btn tb-btn-pdf" data-i18n="exportPdf">📄 导出 PDF 报告</button>
+    </div>
+  </header>
+
+  <!-- Printable Magazine-Style Collector Report -->
+  <main id="report-sheet" class="sheet">
+    <!-- Report Masthead -->
+    <section class="masthead">
+      <div class="masthead-left">
+        <div class="emblem">
+          <svg viewBox="0 0 80 80" width="56" height="56" aria-hidden="true">
+            <defs>
+              <linearGradient id="rGold" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#fef08a"/>
+                <stop offset="50%" stop-color="#f59e0b"/>
+                <stop offset="100%" stop-color="#b45309"/>
+              </linearGradient>
+              <linearGradient id="rGem" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#f472b6"/>
+                <stop offset="100%" stop-color="#ec4899"/>
+              </linearGradient>
+            </defs>
+            <path d="M16 32 C16 19 26 14 40 14 C54 14 64 19 64 32 Z" fill="url(#rGold)" stroke="#78350f" stroke-width="2"/>
+            <rect x="14" y="31" width="52" height="5" rx="2.5" fill="#fef08a"/>
+            <rect x="16" y="35" width="48" height="28" rx="6" fill="url(#rGold)" stroke="#78350f" stroke-width="2"/>
+            <rect x="33" y="31" width="14" height="15" rx="4" fill="#1e1b4b" stroke="#fef08a" stroke-width="2"/>
+            <circle cx="40" cy="38.5" r="3.2" fill="url(#rGem)"/>
+          </svg>
+        </div>
+        <div>
+          <span class="eyebrow">FORTNITE PIRATE SHOP ACCESS · RUST/WASM LEDGER</span>
+          <h1 data-i18n="reportTitle">海盗代币战利品收藏报告</h1>
+          <p id="report-period" class="period">-</p>
+        </div>
+      </div>
+      <div class="masthead-right">
+        <div class="generated-label" data-i18n="generatedAt">生成时间</div>
+        <div id="generated-time" class="generated-val">-</div>
+      </div>
+    </section>
+
+    <!-- Empty State -->
+    <section id="empty-state" class="empty-state" hidden>
+      <h2 data-i18n="emptyTitle">账本里还没有记录</h2>
+      <p data-i18n="emptyBody">
+        请先在 fortnite.com/item-shop 使用本扩展领取免费商品，或点击扩展顶部「补录今日已领」导入今日已拥有的免费物品。
+      </p>
+    </section>
+
+    <!-- Main Report Body -->
+    <div id="report-body" hidden>
+      <!-- 4 Executive KPI Cards -->
+      <section class="kpi-grid">
+        <div class="kpi-card">
+          <span class="kpi-label" data-i18n="kpiItems">累计领取件数</span>
+          <strong id="kpi-items" class="kpi-val">0</strong>
+          <span id="kpi-runs" class="kpi-sub">-</span>
+        </div>
+        <div class="kpi-card is-gold">
+          <span class="kpi-label" data-i18n="kpiVbucks">累计节省 V 币</span>
+          <strong id="kpi-vbucks" class="kpi-val">0</strong>
+          <span class="kpi-sub">V-Bucks</span>
+        </div>
+        <div class="kpi-card is-pink">
+          <span class="kpi-label" data-i18n="kpiCash">折合参考价值</span>
+          <strong id="kpi-cash" class="kpi-val">$0</strong>
+          <span id="kpi-cash-sub" class="kpi-sub">-</span>
+        </div>
+        <div class="kpi-card is-cyan">
+          <span class="kpi-label" data-i18n="kpiDays">累计打卡天数</span>
+          <strong id="kpi-days" class="kpi-val">0</strong>
+          <span id="kpi-cats" class="kpi-sub">-</span>
+        </div>
+      </section>
+
+      <!-- Analytics Charts: Daily Timeline & Category Distribution -->
+      <section class="charts-grid">
+        <div class="panel-box">
+          <h2 class="box-title" data-i18n="dailyChartTitle">每日战利品与节省 V 币</h2>
+          <div id="daily-bars" class="bar-list"></div>
+        </div>
+        <div class="panel-box">
+          <h2 class="box-title" data-i18n="catChartTitle">分类价值分布</h2>
+          <div id="cat-bars" class="bar-list"></div>
+        </div>
+      </section>
+
+      <!-- Category Quick Filter Pills (non-print) -->
+      <div id="filter-bar" class="filter-bar no-print"></div>
+
+      <!-- Full Illustrated Cover-Art Gallery -->
+      <section id="gallery-root" class="gallery-root"></section>
+
+      <footer class="report-footer">
+        <span>Fortnite Pirate Claimer (Rust/WASM) · Local Offline Ledger</span>
+        <span data-i18n="priceDisclaimer">* 折合现金价值按 13,500 V-Bucks ≈ $89.99 USD 标准档位估算，仅供参考。</span>
+      </footer>
+    </div>
+  </main>
+
+  <script type="module" src="report.js"></script>
+</body>
+</html>

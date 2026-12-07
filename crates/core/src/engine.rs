@@ -170,6 +170,7 @@ pub struct ShopInspection {
     pub vbucks_balance: Option<i64>,
     pub categories: Vec<CategoryBucket>,
     pub preview_items: Vec<OfferSummary>,
+    pub owned_free_items: Vec<OfferSummary>,
     pub not_covered_items: Vec<NotCoveredItem>,
 }
 
@@ -253,6 +254,7 @@ pub async fn inspect_shop<T: ShopTransport>(
     for o in plan.bundles.iter().chain(plan.singles.iter()) {
         preview_items.push(OfferSummary::from(o));
     }
+    let owned_free_items: Vec<OfferSummary> = plan.owned_free.iter().map(OfferSummary::from).collect();
     let not_covered_items = plan
         .not_covered
         .iter()
@@ -278,6 +280,7 @@ pub async fn inspect_shop<T: ShopTransport>(
         vbucks_balance: bal_res,
         categories: plan.categories,
         preview_items,
+        owned_free_items,
         not_covered_items,
     })
 }
