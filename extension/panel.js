@@ -25,8 +25,11 @@ const I18N = {
     tokenSignedOut: '未登录',
     statBundles: '捆绑包',
     statSingles: '单品',
+    statJamTracks: '唱片',
     statOwned: '已拥有',
-    statNotCovered: '未覆盖',
+    scannedPrefix: '已扫描：',
+    jamTag: '曲',
+    jamTagFull: '唱片',
     concurrencyLabel: '并发数',
     delayLabel: '请求间隔',
     claimAll: '一键领取全部免费商品',
@@ -89,8 +92,11 @@ const I18N = {
     tokenSignedOut: 'Signed Out',
     statBundles: 'Bundles',
     statSingles: 'Singles',
+    statJamTracks: 'Jam Tracks',
     statOwned: 'Owned',
-    statNotCovered: 'Excluded',
+    scannedPrefix: 'Scanned:',
+    jamTag: 'JAM',
+    jamTagFull: 'Jam Track',
     concurrencyLabel: 'Concurrency',
     delayLabel: 'Request Delay',
     claimAll: 'Claim All Free Items',
@@ -153,8 +159,9 @@ const els = {
   tokenPill: $('token-pill'),
   statBundles: $('stat-bundles'),
   statSingles: $('stat-singles'),
+  statJamTracks: $('stat-jamtracks'),
   statOwned: $('stat-owned'),
-  statNotCovered: $('stat-notcovered'),
+  routesStrip: $('routes-strip'),
   guardBar: $('guard-bar'),
   guardText: $('guard-text'),
   segConcurrency: $('seg-concurrency'),
@@ -197,6 +204,7 @@ let delayMs = localStorage.getItem('fpc_delay') != null ? Number(localStorage.ge
 let wasmReady = false;
 let session = null;
 let activeTabId = null;
+let discoveredCategories = [];
 let isRunning = false;
 let currentItems = [];
 let itemStates = new Map();
@@ -290,6 +298,24 @@ function renderEndpoints() {
   }
 }
 
+function renderRoutes(routes) {
+  if (!routes || !routes.length) {
+    els.routesStrip.hidden = true;
+    return;
+  }
+  els.routesStrip.hidden = false;
+  els.routesStrip.innerHTML = '';
+  const prefix = document.createElement('span');
+  prefix.textContent = t().scannedPrefix;
+  els.routesStrip.appendChild(prefix);
+  for (const r of routes) {
+    const chip = document.createElement('span');
+    chip.className = 'route-chip';
+    chip.textContent = r;
+    els.routesStrip.appendChild(chip);
+  }
+}
+
 function renderNotCovered(items) {
   if (!items || !items.length) {
     els.notCoveredCard.hidden = true;
@@ -377,6 +403,11 @@ function renderItems() {
         rib.className = 'tile-ribbon';
         rib.textContent = t().bundleTag;
         tile.appendChild(rib);
+      } else if (item.isJamTrack) {
+        const rib = document.createElement('span');
+        rib.className = 'tile-ribbon is-jam';
+        rib.textContent = t().jamTag;
+        tile.appendChild(rib);
       }
 
       const badge = document.createElement('span');
@@ -405,6 +436,11 @@ function renderItems() {
         const tag = document.createElement('span');
         tag.className = 'tag-bundle';
         tag.textContent = t().bundleTagFull;
+        left.appendChild(tag);
+      } else if (item.isJamTrack) {
+        const tag = document.createElement('span');
+        tag.className = 'tag-jam';
+        tag.textContent = t().jamTagFull;
         left.appendChild(tag);
       }
       const title = document.createElement('span');
@@ -523,7 +559,8 @@ function handleClaimEvent(ev) {
       els.statTotal.textContent = String(ev.totalFree);
       els.statBundles.textContent = String(ev.bundles);
       els.statSingles.textContent = String(ev.singles);
-      els.statNotCovered.textContent = String(ev.notCovered);
+      els.statJamTracks.textContent = String(ev.jamTracks ?? 0);
+      renderRoutes(ev.scannedRoutes);
       els.progressWrap.hidden = false;
       updateProgress();
       renderItems();
@@ -696,6 +733,7 @@ async function refreshState() {
     const pong = await chrome.tabs.sendMessage(tab.id, { type: 'fpc:ping' });
     if (!pong?.ok) throw new Error('no pong');
     activeTabId = tab.id;
+    discoveredCategories = Array.isArray(pong.discoveredCategories) ? pong.discoveredCategories : [];
     setConn(t().connConnected, 'ok');
   } catch (_) {
     activeTabId = null;
@@ -714,12 +752,13 @@ async function refreshState() {
   }
 
   try {
-    const info = await inspect_shop(makeTransportRequest, sleep);
+    const info = await inspect_shop(discoveredCategories, makeTransportRequest, sleep);
     els.statTotal.textContent = String(info.totalFree);
     els.statBundles.textContent = String(info.freeBundles);
     els.statSingles.textContent = String(info.freeSingles);
+    els.statJamTracks.textContent = String(info.freeJamTracks ?? 0);
     els.statOwned.textContent = String(info.alreadyOwned);
-    els.statNotCovered.textContent = String(info.notCovered);
+    renderRoutes(info.scannedRoutes);
     renderNotCovered(info.notCoveredItems);
 
     if (!info.loggedIn) {
@@ -777,6 +816,7 @@ async function startRun(dryRun) {
     requestDelayMs: delayMs,
     maxRetries: 4,
     dryRun,
+    extraCategories: discoveredCategories,
   };
 
   try {

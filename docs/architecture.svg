@@ -68,10 +68,10 @@
     <text x="14" y="80" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="11.5" fill="#94a3b8">Isolated World Bridge</text>
 
     <g transform="translate(14, 102)" font-family="-apple-system, 'PingFang SC', sans-serif" font-size="11.5" fill="#cbd5e1">
-      <text y="0">• Exact 4-Path Whitelist</text>
+      <text y="0">• Strict Same-Origin Whitelist</text>
       <text y="22">• Re-verifies Price === "0"</text>
       <text y="44">• Blocks Extra Form Keys</text>
-      <text y="66">• Same-Origin fetch Only</text>
+      <text y="66">• Discovers Category Links</text>
       <text y="88">• Zero Password Access</text>
     </g>
   </g>
@@ -87,12 +87,13 @@
     <text x="14" y="60" font-family="-apple-system, sans-serif" font-size="14.5" font-weight="700" fill="#f8fafc">fortnite.com</text>
     <text x="14" y="80" font-family="-apple-system, sans-serif" font-size="11" fill="#94a3b8">Your Browser Session</text>
 
-    <g transform="translate(14, 104)" font-family="ui-monospace, Menlo, monospace" font-size="10" fill="#93c5fd">
+    <g transform="translate(14, 100)" font-family="ui-monospace, Menlo, monospace" font-size="9.6" fill="#93c5fd">
       <text y="0">GET item-shop.data</text>
-      <text y="22">GET csrf-token.data</text>
-      <text y="44">GET get-profile.data</text>
-      <text y="66" fill="#fde68a">POST purchase.data</text>
-      <text y="92" font-family="-apple-system, sans-serif" font-size="10.5" fill="#94a3b8">Server rejects non-0</text>
+      <text y="18">GET jam-tracks.data</text>
+      <text y="36">GET &lt;category&gt;.data</text>
+      <text y="54">GET csrf + profile</text>
+      <text y="74" fill="#fde68a">POST purchase.data</text>
+      <text y="98" font-family="-apple-system, sans-serif" font-size="10.5" fill="#94a3b8">Server rejects non-0</text>
     </g>
   </g>
 </svg>

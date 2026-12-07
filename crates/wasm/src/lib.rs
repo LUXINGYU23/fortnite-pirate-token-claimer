@@ -1,7 +1,9 @@
 use fortnite_pirate_core::engine::{
     self, BoxFuture, ClaimConfig, ClaimEvent, HttpResponse, ShopTransport,
 };
-use fortnite_pirate_core::protocol::{CSRF_PATH, PROFILE_PATH, PURCHASE_PATH, SHOP_PATH};
+use fortnite_pirate_core::protocol::{
+    CSRF_PATH, JAM_TRACKS_PATH, PROFILE_PATH, PURCHASE_PATH, SHOP_PATH,
+};
 use js_sys::{Function, Promise, Reflect};
 use std::sync::{
     Arc,
@@ -123,17 +125,34 @@ impl Default for ClaimSession {
 
 #[wasm_bindgen]
 pub fn whitelisted_endpoints() -> JsValue {
-    let endpoints = [SHOP_PATH, CSRF_PATH, PROFILE_PATH, PURCHASE_PATH];
+    let endpoints = [
+        SHOP_PATH,
+        JAM_TRACKS_PATH,
+        "/item-shop/<category>.data (discovered categories)",
+        CSRF_PATH,
+        PROFILE_PATH,
+        PURCHASE_PATH,
+    ];
     serde_wasm_bindgen::to_value(&endpoints).unwrap_or(JsValue::NULL)
 }
 
 #[wasm_bindgen]
-pub async fn inspect_shop(request_fn: Function, sleep_fn: Function) -> Result<JsValue, JsValue> {
+pub async fn inspect_shop(
+    extra_categories_js: JsValue,
+    request_fn: Function,
+    sleep_fn: Function,
+) -> Result<JsValue, JsValue> {
+    let extra_categories: Vec<String> =
+        if extra_categories_js.is_null() || extra_categories_js.is_undefined() {
+            Vec::new()
+        } else {
+            serde_wasm_bindgen::from_value(extra_categories_js).unwrap_or_default()
+        };
     let transport = JsTransport {
         request_fn,
         sleep_fn,
     };
-    let inspection = engine::inspect_shop(&transport)
+    let inspection = engine::inspect_shop(&transport, &extra_categories)
         .await
         .map_err(|e| JsValue::from_str(&e))?;
     serde_wasm_bindgen::to_value(&inspection).map_err(|e| JsValue::from_str(&e.to_string()))

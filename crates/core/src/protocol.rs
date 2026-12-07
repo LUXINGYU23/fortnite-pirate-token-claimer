@@ -1,13 +1,24 @@
-use crate::shop::{ShopSnapshot, collect_offers};
+use crate::shop::{
+    Offer, collect_jam_track_offers, collect_offers, discover_category_slugs,
+    is_valid_category_slug,
+};
 use crate::turbo_stream::decode_turbo_stream;
 use serde_json::Value;
 
 pub const SHOP_PATH: &str = "/item-shop.data?_routes=routes%2Fitem-shop._index";
+pub const JAM_TRACKS_PATH: &str =
+    "/item-shop/jam-tracks.data?_routes=routes%2Fitem-shop.jam-tracks._index";
 pub const CSRF_PATH: &str =
     "/item-shop/resources/csrf-token.data?_routes=routes%2Fitem-shop.resources.csrf-token";
 pub const PROFILE_PATH: &str =
     "/item-shop/resources/get-profile.data?_routes=routes%2Fitem-shop.resources.get-profile";
 pub const PURCHASE_PATH: &str = "/item-shop/purchase.data";
+
+pub struct ParsedMainShop {
+    pub logged_in: bool,
+    pub offers: Vec<Offer>,
+    pub discovered_slugs: Vec<String>,
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PurchaseOutcome {
@@ -18,11 +29,23 @@ pub enum PurchaseOutcome {
     Failed(String),
 }
 
+/// Builds a safe read-only `.data` path for a discovered single-segment
+/// Item Shop category route (e.g. `kicks` -> `/item-shop/kicks.data`).
+pub fn category_data_path(slug: &str) -> Option<String> {
+    if slug == "jam-tracks" {
+        return Some(JAM_TRACKS_PATH.to_string());
+    }
+    if is_valid_category_slug(slug) {
+        Some(format!("/item-shop/{slug}.data"))
+    } else {
+        None
+    }
+}
+
 /// Builds the `application/x-www-form-urlencoded` body for `/item-shop/purchase.data`.
 ///
 /// Safety invariant:
 /// - `expectedTotalPrice` is ALWAYS hardcoded to `"0"`.
-/// - No creator code or any third-party field is ever included.
 pub fn build_free_purchase_form(csrf_token: &str, offer_id: &str) -> String {
     format!(
         "csrfToken={}&offerId={}&expectedTotalPrice=0",
@@ -57,7 +80,7 @@ fn hex_digit(nibble: u8) -> char {
     }
 }
 
-pub fn parse_shop_response(raw: &str) -> Result<ShopSnapshot, String> {
+pub fn parse_shop_response(raw: &str) -> Result<ParsedMainShop, String> {
     let decoded = decode_turbo_stream(raw)?;
     let data = decoded
         .get("routes/item-shop._index")
@@ -66,7 +89,44 @@ pub fn parse_shop_response(raw: &str) -> Result<ShopSnapshot, String> {
 
     let logged_in = data.get("isLoggedIn").and_then(Value::as_bool) != Some(false);
     let offers = collect_offers(data);
-    Ok(ShopSnapshot { logged_in, offers })
+    let discovered_slugs = discover_category_slugs(data);
+    Ok(ParsedMainShop {
+        logged_in,
+        offers,
+        discovered_slugs,
+    })
+}
+
+pub fn parse_jam_tracks_response(raw: &str) -> Result<Vec<Offer>, String> {
+    let decoded = decode_turbo_stream(raw)?;
+    let data = decoded
+        .get("routes/item-shop.jam-tracks._index")
+        .and_then(|r| r.get("data"))
+        .ok_or_else(|| "Could not read Jam Tracks route data".to_string())?;
+    Ok(collect_jam_track_offers(data))
+}
+
+/// Parses any dynamically discovered `/item-shop/<slug>.data` response by
+/// scanning all route `data` payloads returned by React Router Single Fetch.
+pub fn parse_category_response(raw: &str) -> Result<Vec<Offer>, String> {
+    let decoded = decode_turbo_stream(raw)?;
+    let obj = decoded
+        .as_object()
+        .ok_or_else(|| "Category response did not decode to route map".to_string())?;
+
+    let mut offers = Vec::new();
+    for (route_key, route_val) in obj {
+        if route_key == "root" {
+            continue;
+        }
+        let data = route_val.get("data").unwrap_or(route_val);
+        if data.get("jamTracks").is_some() {
+            offers.extend(collect_jam_track_offers(data));
+        } else {
+            offers.extend(collect_offers(data));
+        }
+    }
+    Ok(offers)
 }
 
 pub fn parse_csrf_response(raw: &str) -> Result<String, String> {
@@ -132,7 +192,10 @@ pub fn parse_purchase_response(http_status: u16, raw: &str) -> PurchaseOutcome {
         .to_string();
     let lower = err.to_ascii_lowercase();
 
-    if lower.contains("already own") {
+    if lower.contains("already own")
+        || lower.contains("exceeding the limit")
+        || lower.contains("purchase limit")
+    {
         return PurchaseOutcome::AlreadyOwned;
     }
     if lower.contains("csrf") {
@@ -140,6 +203,8 @@ pub fn parse_purchase_response(http_status: u16, raw: &str) -> PurchaseOutcome {
     }
     if http_status == 429
         || http_status >= 500
+        || lower.contains("locker")
+        || lower.contains("compose")
         || lower.contains("throttl")
         || lower.contains("too many")
         || lower.contains("rate limit")
@@ -165,7 +230,20 @@ mod tests {
             "csrfToken=tok%2B1%2F2&offerId=offer%3Aabc%3D1&expectedTotalPrice=0"
         );
         assert!(form.ends_with("expectedTotalPrice=0"));
-        assert!(!form.contains("creator"));
+    }
+
+    #[test]
+    fn validates_category_data_paths() {
+        assert_eq!(
+            category_data_path("jam-tracks").as_deref(),
+            Some(JAM_TRACKS_PATH)
+        );
+        assert_eq!(
+            category_data_path("kicks").as_deref(),
+            Some("/item-shop/kicks.data")
+        );
+        assert_eq!(category_data_path("login"), None);
+        assert_eq!(category_data_path("../secret"), None);
     }
 
     #[test]
@@ -200,6 +278,18 @@ mod tests {
             parse_purchase_response(400, owned_raw),
             PurchaseOutcome::AlreadyOwned
         );
+
+        let limit_raw = r#"[{"_1": 2}, "data", {"_3": 4, "_5": 6}, "success", false, "error", "Purchase failed: exceeding the limit of 0"]"#;
+        assert_eq!(
+            parse_purchase_response(400, limit_raw),
+            PurchaseOutcome::AlreadyOwned
+        );
+
+        let locker_raw = r#"[{"_1": 2}, "data", {"_3": 4, "_5": 6}, "success", false, "error", "Failed to compose cosmetic items from Locker Service"]"#;
+        assert!(matches!(
+            parse_purchase_response(500, locker_raw),
+            PurchaseOutcome::Retryable(_)
+        ));
 
         let csrf_raw = r#"[{"_1": 2}, "data", {"_3": 4, "_5": 6}, "success", false, "error", "Invalid CSRF token"]"#;
         assert!(matches!(

@@ -56,8 +56,8 @@
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <h3>📦 智能「捆绑包优先」去重策略</h3>
-      <p>第一阶段按原价从高到低优先领取所有免费捆绑包，领完后重拉商城快照，自动识别并跳过已随捆绑包入库的单品，大幅减少无效请求。</p>
+      <h3>📦 全商城 + 完整唱片 &amp; 捆绑包优先</h3>
+      <p>并行扫描主商城、独立 <code>/item-shop/jam-tracks</code> 完整唱片目录及页面发现的分类子页，去重合并后优先按原价从高到低领取捆绑包，再自动跳过已随包入库的单品。</p>
     </td>
     <td width="50%" valign="top">
       <h3>🧭 持久化 MV3 侧边栏界面</h3>
@@ -116,18 +116,20 @@ sequenceDiagram
 
 | 审计项 | 对应文件 | 核查要点 |
 | :--- | :--- | :--- |
-| **路径白名单与二次校验** | [`extension/content.js`](extension/content.js) | 仅放行 3 个精确 `GET` 路径与 1 个 `POST` 路径（`/item-shop/purchase.data`）；拦截一切多余字段及 `expectedTotalPrice !== "0"`。 |
+| **路径白名单与二次校验** | [`extension/content.js`](extension/content.js) | 仅放行只读商城/唱片/分类/CSRF/余额 `GET` 路径与 1 个 `POST` 路径（`/item-shop/purchase.data`）；拦截一切多余字段及 `expectedTotalPrice !== "0"`。 |
 | **下单表单构造** | [`crates/core/src/protocol.rs`](crates/core/src/protocol.rs) | `build_free_purchase_form()` 硬编码 `expectedTotalPrice=0`，仅发送必要参数。 |
 | **V 币余额安全熔断** | [`crates/core/src/engine.rs`](crates/core/src/engine.rs) | 启动前记录余额，捆绑包领完后复查，若 `mid_bal < start_bal` 立即熔断报错中止。 |
 | **扩展最小权限** | [`extension/manifest.json`](extension/manifest.json) | 仅声明 `sidePanel` 与 `https://www.fortnite.com/*`。 |
 
 <details>
-<summary><b>查看全部 4 个 <code>www.fortnite.com</code> 白名单接口</b></summary>
+<summary><b>查看 <code>www.fortnite.com</code> 白名单接口</b></summary>
 
-1. `GET /item-shop.data?_routes=routes%2Fitem-shop._index` —— 拉取当前商城货架、价格与拥有状态
-2. `GET /item-shop/resources/csrf-token.data?_routes=routes%2Fitem-shop.resources.csrf-token` —— 获取当前会话 CSRF Token
-3. `GET /item-shop/resources/get-profile.data?_routes=routes%2Fitem-shop.resources.get-profile` —— 读取 V 币钱包余额用于防扣校验
-4. `POST /item-shop/purchase.data` —— 仅携带 `csrfToken`、`offerId` 及固定 `expectedTotalPrice=0` 执行免费领取
+1. `GET /item-shop.data?_routes=routes%2Fitem-shop._index` —— 拉取主商城货架、价格与拥有状态
+2. `GET /item-shop/jam-tracks.data?_routes=routes%2Fitem-shop.jam-tracks._index` —— 拉取完整 Jam Tracks 唱片目录（上百首歌曲）
+3. `GET /item-shop/<category>.data` —— 自动拉取商城页面中发现的单段分类子页（只读）
+4. `GET /item-shop/resources/csrf-token.data?_routes=routes%2Fitem-shop.resources.csrf-token` —— 获取当前会话 CSRF Token
+5. `GET /item-shop/resources/get-profile.data?_routes=routes%2Fitem-shop.resources.get-profile` —— 读取 V 币钱包余额用于防扣校验
+6. `POST /item-shop/purchase.data` —— 仅携带 `csrfToken`、`offerId` 及固定 `expectedTotalPrice=0` 执行免费领取
 
 </details>
 

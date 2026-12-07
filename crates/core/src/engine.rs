@@ -1,11 +1,16 @@
 use crate::protocol::{
-    CSRF_PATH, PROFILE_PATH, PURCHASE_PATH, PurchaseOutcome, SHOP_PATH, build_free_purchase_form,
-    parse_balance_response, parse_csrf_response, parse_purchase_response, parse_shop_response,
+    CSRF_PATH, JAM_TRACKS_PATH, PROFILE_PATH, PURCHASE_PATH, ParsedMainShop, PurchaseOutcome,
+    SHOP_PATH, build_free_purchase_form, category_data_path, parse_balance_response,
+    parse_category_response, parse_csrf_response, parse_jam_tracks_response,
+    parse_purchase_response, parse_shop_response,
 };
-use crate::shop::{Offer, ShopSnapshot, build_claim_plan, has_active_pirate_token};
+use crate::shop::{
+    Offer, ShopSnapshot, build_claim_plan, has_active_pirate_token, is_valid_category_slug,
+    merge_offer_lists,
+};
 use futures::stream::{self, StreamExt};
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::{
@@ -44,6 +49,9 @@ pub struct ClaimConfig {
     pub max_retries: usize,
     /// If true, only inspects the shop and reports what would be claimed; never calls purchase.
     pub dry_run: bool,
+    /// Additional category slugs discovered from the live shop page DOM (e.g. `kicks`, `vehicles`).
+    #[serde(default)]
+    pub extra_categories: Vec<String>,
 }
 
 impl Default for ClaimConfig {
@@ -53,6 +61,7 @@ impl Default for ClaimConfig {
             request_delay_ms: 250,
             max_retries: 4,
             dry_run: false,
+            extra_categories: Vec::new(),
         }
     }
 }
@@ -64,6 +73,13 @@ impl ClaimConfig {
             request_delay_ms: self.request_delay_ms.min(5_000),
             max_retries: self.max_retries.clamp(1, 6),
             dry_run: self.dry_run,
+            extra_categories: self
+                .extra_categories
+                .iter()
+                .map(|s| s.to_ascii_lowercase())
+                .filter(|s| is_valid_category_slug(s))
+                .take(12)
+                .collect(),
         }
     }
 }
@@ -91,6 +107,7 @@ pub struct OfferSummary {
     pub offer_id: String,
     pub title: String,
     pub is_bundle: bool,
+    pub is_jam_track: bool,
     pub base_price: i64,
     pub image_url: Option<String>,
 }
@@ -101,6 +118,7 @@ impl From<&Offer> for OfferSummary {
             offer_id: o.offer_id.clone(),
             title: o.title.clone(),
             is_bundle: o.is_bundle(),
+            is_jam_track: o.is_jam_track(),
             base_price: o.base_price,
             image_url: o.image_url.clone(),
         }
@@ -128,8 +146,11 @@ pub struct FailedItem {
 pub struct ShopInspection {
     pub logged_in: bool,
     pub has_token: bool,
+    pub jam_tracks_loaded: bool,
+    pub scanned_routes: Vec<String>,
     pub free_bundles: usize,
     pub free_singles: usize,
+    pub free_jam_tracks: usize,
     pub total_free: usize,
     pub already_owned: usize,
     pub not_covered: usize,
@@ -144,6 +165,8 @@ pub struct ClaimReport {
     pub dry_run: bool,
     pub stopped: bool,
     pub safety_aborted: bool,
+    pub jam_tracks_loaded: bool,
+    pub scanned_routes: Vec<String>,
     pub claimed: usize,
     pub granted_cosmetics: usize,
     pub via_bundle: usize,
@@ -168,7 +191,10 @@ pub enum ClaimEvent {
         total_free: usize,
         bundles: usize,
         singles: usize,
+        jam_tracks: usize,
         not_covered: usize,
+        jam_tracks_loaded: bool,
+        scanned_routes: Vec<String>,
         start_balance: Option<i64>,
         dry_run: bool,
         items: Vec<OfferSummary>,
@@ -193,9 +219,17 @@ pub enum ClaimEvent {
     },
 }
 
-/// Inspects the shop without performing any purchases.
-pub async fn inspect_shop<T: ShopTransport>(transport: &T) -> Result<ShopInspection, String> {
-    let (shop_res, bal_res) = futures::future::join(load_shop(transport), get_balance(transport)).await;
+/// Inspects the full shop (main shop + Jam Tracks + any discovered category sub-routes)
+/// without performing any purchases.
+pub async fn inspect_shop<T: ShopTransport>(
+    transport: &T,
+    extra_categories: &[String],
+) -> Result<ShopInspection, String> {
+    let (shop_res, bal_res) = futures::future::join(
+        load_all_shops(transport, extra_categories),
+        get_balance(transport),
+    )
+    .await;
     let shop = shop_res?;
     let has_token = shop.logged_in && has_active_pirate_token(&shop.offers);
     let plan = build_claim_plan(&shop.offers);
@@ -217,8 +251,11 @@ pub async fn inspect_shop<T: ShopTransport>(transport: &T) -> Result<ShopInspect
     Ok(ShopInspection {
         logged_in: shop.logged_in,
         has_token,
+        jam_tracks_loaded: shop.jam_tracks_loaded,
+        scanned_routes: shop.scanned_routes,
         free_bundles: plan.bundles.len(),
-        free_singles: plan.singles.len(),
+        free_singles: plan.singles.len().saturating_sub(plan.free_jam_tracks),
+        free_jam_tracks: plan.free_jam_tracks,
         total_free: plan.total_free(),
         already_owned: plan.already_owned,
         not_covered: plan.not_covered.len(),
@@ -228,7 +265,8 @@ pub async fn inspect_shop<T: ShopTransport>(transport: &T) -> Result<ShopInspect
     })
 }
 
-/// Executes the bundle-first free-item claiming workflow with V-Bucks safety guards.
+/// Executes the bundle-first free-item claiming workflow across the main Item Shop,
+/// the full Jam Tracks catalog, and any discovered category sub-routes.
 pub async fn run_claim<T, F>(
     transport: &T,
     config: ClaimConfig,
@@ -249,11 +287,11 @@ where
     };
 
     send(ClaimEvent::Status {
-        message: "正在读取商城与 V 币余额…".to_string(),
+        message: "正在扫描主商城、完整唱片目录及分类子页…".to_string(),
     });
 
     let (shop_res, csrf_res, start_balance) = futures::future::join3(
-        load_shop(transport),
+        load_all_shops(transport, &cfg.extra_categories),
         get_csrf(transport),
         get_balance(transport),
     )
@@ -300,8 +338,11 @@ where
     send(ClaimEvent::PlanReady {
         total_free: plan.total_free(),
         bundles: plan.bundles.len(),
-        singles: plan.singles.len(),
+        singles: plan.singles.len().saturating_sub(plan.free_jam_tracks),
+        jam_tracks: plan.free_jam_tracks,
         not_covered: not_covered_items.len(),
+        jam_tracks_loaded: shop.jam_tracks_loaded,
+        scanned_routes: shop.scanned_routes.clone(),
         start_balance,
         dry_run: cfg.dry_run,
         items: all_targets,
@@ -312,6 +353,8 @@ where
             dry_run: cfg.dry_run,
             stopped: false,
             safety_aborted: false,
+            jam_tracks_loaded: shop.jam_tracks_loaded,
+            scanned_routes: shop.scanned_routes,
             claimed: 0,
             granted_cosmetics: 0,
             via_bundle: 0,
@@ -348,15 +391,18 @@ where
         .await;
     }
 
-    // Mid-run safety verification + deduplicate singles already granted by bundles.
+    // Mid-run safety verification + deduplicate singles/tracks already granted by bundles.
     let mut remaining_singles = plan.singles;
     if !stop.load(Ordering::Relaxed) && !remaining_singles.is_empty() {
         if !plan.bundles.is_empty() {
             send(ClaimEvent::Status {
                 message: "核对 V 币余额并过滤捆绑包已包含的单品…".to_string(),
             });
-            let (shop2_res, mid_bal) =
-                futures::future::join(load_shop(transport), get_balance(transport)).await;
+            let (shop2_res, mid_bal) = futures::future::join(
+                load_all_shops(transport, &cfg.extra_categories),
+                get_balance(transport),
+            )
+            .await;
 
             send(ClaimEvent::BalanceChecked {
                 phase: "mid-run".to_string(),
@@ -426,10 +472,13 @@ where
             }
         }
 
-        // Phase 2: Claim remaining free singles.
+        // Phase 2: Claim remaining free singles & Jam Tracks.
         if !stop.load(Ordering::Relaxed) && !remaining_singles.is_empty() {
             send(ClaimEvent::Status {
-                message: format!("第二阶段：领取剩余 {} 件免费单品…", remaining_singles.len()),
+                message: format!(
+                    "第二阶段：领取剩余 {} 件单品与唱片…",
+                    remaining_singles.len()
+                ),
             });
             process_batch(
                 transport,
@@ -456,6 +505,8 @@ where
         dry_run: false,
         stopped: stop.load(Ordering::Relaxed),
         safety_aborted: safety_aborted.load(Ordering::Relaxed),
+        jam_tracks_loaded: shop.jam_tracks_loaded,
+        scanned_routes: shop.scanned_routes,
         claimed: final_stats.claimed,
         granted_cosmetics: final_stats.granted_cosmetics,
         via_bundle: final_stats.via_bundle,
@@ -590,7 +641,7 @@ async fn claim_single<T: ShopTransport>(
         match outcome {
             PurchaseOutcome::Claimed { .. } | PurchaseOutcome::AlreadyOwned => return outcome,
             PurchaseOutcome::CsrfExpired(err) => {
-                if attempt == 0
+                if attempt < 2
                     && let Ok(fresh) = get_csrf(transport).await
                 {
                     if let Ok(mut guard) = csrf_token.lock() {
@@ -602,7 +653,7 @@ async fn claim_single<T: ShopTransport>(
             }
             PurchaseOutcome::Retryable(err) => {
                 if attempt + 1 < cfg.max_retries {
-                    let backoff_ms = 1200u32.saturating_mul((attempt as u32) + 1);
+                    let backoff_ms = 2000u32.saturating_mul((attempt as u32) + 1);
                     transport.sleep_ms(backoff_ms).await;
                     continue;
                 }
@@ -615,12 +666,98 @@ async fn claim_single<T: ShopTransport>(
     PurchaseOutcome::Failed("Epic 要求放慢速度，请稍后重试".to_string())
 }
 
-async fn load_shop<T: ShopTransport>(transport: &T) -> Result<ShopSnapshot, String> {
+async fn load_all_shops<T: ShopTransport>(
+    transport: &T,
+    extra_categories: &[String],
+) -> Result<ShopSnapshot, String> {
+    let (main_res, jam_res) =
+        futures::future::join(load_main_shop(transport), load_jam_tracks(transport)).await;
+
+    let main_shop = main_res?;
+    let mut scanned_routes = vec!["item-shop".to_string()];
+    let mut offer_lists = vec![main_shop.offers];
+
+    let jam_tracks_loaded = match jam_res {
+        Ok(jam_offers) => {
+            scanned_routes.push("jam-tracks".to_string());
+            offer_lists.push(jam_offers);
+            true
+        }
+        Err(_) => false,
+    };
+
+    // Collect additional single-segment category sub-routes discovered from both
+    // the main shop JSON and the live shop page DOM (skipping `jam-tracks` already loaded).
+    let mut seen_slugs: HashSet<String> = HashSet::new();
+    seen_slugs.insert("jam-tracks".to_string());
+    let mut dynamic_slugs: Vec<String> = Vec::new();
+    for slug in main_shop
+        .discovered_slugs
+        .into_iter()
+        .chain(extra_categories.iter().cloned())
+    {
+        let lower = slug.to_ascii_lowercase();
+        if is_valid_category_slug(&lower) && seen_slugs.insert(lower.clone()) {
+            dynamic_slugs.push(lower);
+        }
+    }
+
+    if !dynamic_slugs.is_empty() {
+        let fetched: Vec<(String, Result<Vec<Offer>, String>)> =
+            stream::iter(dynamic_slugs.into_iter())
+                .map(|slug| async move {
+                    let res = load_category(transport, &slug).await;
+                    (slug, res)
+                })
+                .buffer_unordered(3)
+                .collect()
+                .await;
+
+        for (slug, res) in fetched {
+            if let Ok(offers) = res
+                && !offers.is_empty()
+            {
+                scanned_routes.push(slug);
+                offer_lists.push(offers);
+            }
+        }
+    }
+
+    Ok(ShopSnapshot {
+        logged_in: main_shop.logged_in,
+        offers: merge_offer_lists(offer_lists),
+        jam_tracks_loaded,
+        scanned_routes,
+    })
+}
+
+async fn load_main_shop<T: ShopTransport>(transport: &T) -> Result<ParsedMainShop, String> {
     let resp = transport.get(SHOP_PATH.to_string()).await?;
     if !(200..300).contains(&resp.status) {
         return Err(format!("读取商城失败 (HTTP {})", resp.status));
     }
     parse_shop_response(&resp.body)
+}
+
+async fn load_jam_tracks<T: ShopTransport>(transport: &T) -> Result<Vec<Offer>, String> {
+    let resp = transport.get(JAM_TRACKS_PATH.to_string()).await?;
+    if !(200..300).contains(&resp.status) {
+        return Err(format!("读取唱片目录失败 (HTTP {})", resp.status));
+    }
+    parse_jam_tracks_response(&resp.body)
+}
+
+async fn load_category<T: ShopTransport>(
+    transport: &T,
+    slug: &str,
+) -> Result<Vec<Offer>, String> {
+    let path = category_data_path(slug)
+        .ok_or_else(|| format!("Invalid category slug: {slug}"))?;
+    let resp = transport.get(path).await?;
+    if !(200..300).contains(&resp.status) {
+        return Err(format!("HTTP {}", resp.status));
+    }
+    parse_category_response(&resp.body)
 }
 
 async fn get_csrf<T: ShopTransport>(transport: &T) -> Result<String, String> {
@@ -650,11 +787,13 @@ mod tests {
         balance_sequence: Mutex<Vec<i64>>,
         shop_first: String,
         shop_second: String,
+        jam_tracks: String,
+        kicks_cat: String,
     }
 
     impl MockTransport {
         fn new(balance_sequence: Vec<i64>) -> Self {
-            // Turbo-Stream for shop with 1 free bundle + 2 free singles (1 granted by bundle).
+            // Main shop: 1 free bundle + 2 free singles (1 granted by bundle).
             let shop_first = r#"[
                 {"_1": 2},
                 "routes/item-shop._index",
@@ -683,7 +822,6 @@ mod tests {
             ]"#
             .to_string();
 
-            // After claiming bundle_1, single_in_bundle becomes owned.
             let shop_second = shop_first.replace(
                 r#"{"_12": 22, "_14": 23, "_16": 24, "_18": 19, "_20": 25}"#,
                 r#"{"_12": 22, "_14": 23, "_16": 24, "_18": 35, "_20": 25}"#,
@@ -691,12 +829,60 @@ mod tests {
             let shop_second = shop_second.trim_end().strip_suffix(']').unwrap().to_string()
                 + r#", "owned"]"#;
 
+            // Jam Tracks sub-route: 1 real track + 1 dummy TBD track (must be skipped).
+            let jam_tracks = r#"[
+                {"_1": 2},
+                "routes/item-shop.jam-tracks._index",
+                {"_3": 4},
+                "data",
+                {"_5": 6},
+                "jamTracks",
+                [7, 8],
+                {"_9": 10, "_11": 12, "_13": 14, "_15": 16},
+                {"_9": 17, "_11": 12, "_13": 14, "_15": 18},
+                "title", "Take On Me",
+                "artist", "a-ha",
+                "ownershipStatus", "notOwned",
+                "forSale", {"_19": 20, "_21": 22},
+                "TBD",
+                {"_19": 23, "_21": 22},
+                "offerId", "jam_offer_1",
+                "pricing", {"_24": 25, "_26": 27, "_28": 29},
+                "jam_tbd_dummy",
+                "currencyType", "MtxCurrency",
+                "finalPrice", 0,
+                "basePrice", 500
+            ]"#
+            .to_string();
+
+            // Dynamic category sub-route `/item-shop/kicks.data`.
+            let kicks_cat = r#"[
+                {"_1": 2},
+                "routes/item-shop.kicks._index",
+                {"_3": 4},
+                "data",
+                {"_5": 6},
+                "offers",
+                [7],
+                {"_8": 9, "_10": 11, "_12": 13, "_14": 15},
+                "offerId", "kicks_offer_1",
+                "title", "Pirate Sneakers",
+                "ownershipStatus", "notOwned",
+                "pricing", {"_16": 17, "_18": 19, "_20": 21},
+                "currencyType", "MtxCurrency",
+                "finalPrice", 0,
+                "basePrice", 800
+            ]"#
+            .to_string();
+
             Self {
                 shop_calls: AtomicUsize::new(0),
                 purchase_forms: Mutex::new(Vec::new()),
                 balance_sequence: Mutex::new(balance_sequence),
                 shop_first,
                 shop_second,
+                jam_tracks,
+                kicks_cat,
             }
         }
     }
@@ -712,6 +898,18 @@ mod tests {
                         self.shop_second.clone()
                     };
                     return Ok(HttpResponse { status: 200, body });
+                }
+                if path == JAM_TRACKS_PATH {
+                    return Ok(HttpResponse {
+                        status: 200,
+                        body: self.jam_tracks.clone(),
+                    });
+                }
+                if path == "/item-shop/kicks.data" {
+                    return Ok(HttpResponse {
+                        status: 200,
+                        body: self.kicks_cat.clone(),
+                    });
                 }
                 if path == CSRF_PATH {
                     let body = r#"[
@@ -791,15 +989,16 @@ mod tests {
     }
 
     #[test]
-    fn claims_bundles_first_and_skips_bundle_children() {
+    fn claims_bundles_jam_tracks_and_dynamic_categories() {
         let transport = MockTransport::new(vec![1500, 1500, 1500]);
         let stop = Arc::new(AtomicBool::new(false));
         let mut events = Vec::new();
         let cfg = ClaimConfig {
-            concurrency: 2,
+            concurrency: 1,
             request_delay_ms: 0,
             max_retries: 2,
             dry_run: false,
+            extra_categories: vec!["kicks".to_string()],
         };
 
         let report = futures::executor::block_on(run_claim(&transport, cfg, stop, |ev| {
@@ -807,16 +1006,24 @@ mod tests {
         }))
         .unwrap();
 
-        assert_eq!(report.claimed, 2); // bundle_1 + single_other
-        assert_eq!(report.via_bundle, 1); // single_in_bundle skipped!
+        assert!(report.jam_tracks_loaded);
+        assert_eq!(
+            report.scanned_routes,
+            vec!["item-shop", "jam-tracks", "kicks"]
+        );
+        // bundle_1 + single_other + jam_offer_1 + kicks_offer_1 (TBD skipped, single_in_bundle via bundle!)
+        assert_eq!(report.claimed, 4);
+        assert_eq!(report.via_bundle, 1);
         assert_eq!(report.start_balance, Some(1500));
         assert_eq!(report.end_balance, Some(1500));
         assert!(report.failed.is_empty());
 
         let forms = transport.purchase_forms.lock().unwrap();
-        assert_eq!(forms.len(), 2);
+        assert_eq!(forms.len(), 4);
         assert!(forms[0].contains("offerId=bundle_1"));
         assert!(forms[1].contains("offerId=single_other"));
+        assert!(forms[2].contains("offerId=jam_offer_1"));
+        assert!(forms[3].contains("offerId=kicks_offer_1"));
     }
 
     #[test]
@@ -828,11 +1035,11 @@ mod tests {
             request_delay_ms: 0,
             max_retries: 2,
             dry_run: false,
+            extra_categories: Vec::new(),
         };
 
         let err = futures::executor::block_on(run_claim(&transport, cfg, stop, |_| {})).unwrap_err();
         assert!(err.contains("安全熔断"));
-        // Only the bundle ran before the mid-run balance check aborted singles.
         assert_eq!(transport.purchase_forms.lock().unwrap().len(), 1);
     }
 
@@ -847,6 +1054,7 @@ mod tests {
 
         let report = futures::executor::block_on(run_claim(&transport, cfg, stop, |_| {})).unwrap();
         assert!(report.dry_run);
+        assert!(report.jam_tracks_loaded);
         assert_eq!(report.claimed, 0);
         assert!(transport.purchase_forms.lock().unwrap().is_empty());
     }

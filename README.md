@@ -56,8 +56,8 @@ When you unlock Fortnite's ultra-rare **Pirate Shop Access Token**, eligible V-B
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <h3>📦 Smart Bundles-First Strategy</h3>
-      <p>Claims bundles first (sorted from highest base price to lowest), reloads the shop to detect individual items already granted via bundles, and skips duplicate requests automatically.</p>
+      <h3>📦 Full Shop + Jam Tracks &amp; Bundles-First</h3>
+      <p>Scans the main Item Shop, the dedicated <code>/item-shop/jam-tracks</code> catalog, and discovered category sub-pages in parallel. Claims bundles first (highest price first) and skips items already granted by bundles.</p>
     </td>
     <td width="50%" valign="top">
       <h3>🧭 Persistent MV3 Side Panel UI</h3>
@@ -116,18 +116,20 @@ sequenceDiagram
 
 | Audit Target | File | What to Verify |
 | :--- | :--- | :--- |
-| **Whitelist & Double Guard** | [`extension/content.js`](extension/content.js) | Only 3 exact `GET` paths and 1 `POST` path (`/item-shop/purchase.data`). Rejects any extra form field and blocks any `expectedTotalPrice !== "0"`. |
+| **Whitelist & Double Guard** | [`extension/content.js`](extension/content.js) | Allows only read-only shop/jam-tracks/category/csrf/profile `GET` paths and 1 `POST` path (`/item-shop/purchase.data`). Rejects any extra form field and blocks any `expectedTotalPrice !== "0"`. |
 | **Form Builder** | [`crates/core/src/protocol.rs`](crates/core/src/protocol.rs) | `build_free_purchase_form()` hardcodes `expectedTotalPrice=0` with minimal required fields. |
 | **V-Bucks Circuit Breaker** | [`crates/core/src/engine.rs`](crates/core/src/engine.rs) | Records initial balance, re-checks mid-run after bundles, aborts immediately if `mid_bal < start_bal`. |
 | **Permissions** | [`extension/manifest.json`](extension/manifest.json) | Only `sidePanel` permission and `https://www.fortnite.com/*` host permission. |
 
 <details>
-<summary><b>View the exact 4 whitelisted endpoints on <code>www.fortnite.com</code></b></summary>
+<summary><b>View the whitelisted endpoints on <code>www.fortnite.com</code></b></summary>
 
-1. `GET /item-shop.data?_routes=routes%2Fitem-shop._index` — Reads active Item Shop catalog & ownership status
-2. `GET /item-shop/resources/csrf-token.data?_routes=routes%2Fitem-shop.resources.csrf-token` — Obtains session CSRF token
-3. `GET /item-shop/resources/get-profile.data?_routes=routes%2Fitem-shop.resources.get-profile` — Reads V-Bucks wallet balance for safety verification
-4. `POST /item-shop/purchase.data` — Claims an item with `csrfToken`, `offerId`, and hardcoded `expectedTotalPrice=0`
+1. `GET /item-shop.data?_routes=routes%2Fitem-shop._index` — Reads main Item Shop catalog & ownership status
+2. `GET /item-shop/jam-tracks.data?_routes=routes%2Fitem-shop.jam-tracks._index` — Reads the full Jam Tracks catalog (all 100+ tracks)
+3. `GET /item-shop/<category>.data` — Read-only fetch for single-segment category pages discovered on `fortnite.com/item-shop`
+4. `GET /item-shop/resources/csrf-token.data?_routes=routes%2Fitem-shop.resources.csrf-token` — Obtains session CSRF token
+5. `GET /item-shop/resources/get-profile.data?_routes=routes%2Fitem-shop.resources.get-profile` — Reads V-Bucks wallet balance for safety verification
+6. `POST /item-shop/purchase.data` — Claims an item with `csrfToken`, `offerId`, and hardcoded `expectedTotalPrice=0`
 
 </details>
 

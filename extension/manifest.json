@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Fortnite Pirate Claimer (Rust/WASM)",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Open-source Rust/WASM Side Panel extension for claiming 0 V-Bucks Pirate Shop Token items on fortnite.com.",
   "icons": {
     "16": "icons/icon16.png",
