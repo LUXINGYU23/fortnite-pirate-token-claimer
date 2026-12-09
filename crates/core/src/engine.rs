@@ -194,7 +194,7 @@ pub struct ClaimReport {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(tag = "type", rename_all = "camelCase")]
+#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum ClaimEvent {
     Status {
         message: String,

@@ -8,6 +8,7 @@ import {
   computeLedgerStats,
   loadLedger,
   recordClaimRun,
+  upsertLedgerItems,
 } from './ledger.js';
 
 const SHOP_URL = 'https://www.fortnite.com/item-shop';
@@ -257,6 +258,61 @@ let totalTargets = 0;
 let doneTargets = 0;
 let displayedCount = 0;
 let runStartTs = 0;
+let currentRunDryRun = false;
+let runPendingFlush = [];
+let runFlushTimer = null;
+let runAddedCount = 0;
+let runAddedVbucks = 0;
+let runRecorded = false;
+
+async function flushPendingLedger() {
+  if (runFlushTimer) {
+    clearTimeout(runFlushTimer);
+    runFlushTimer = null;
+  }
+  if (currentRunDryRun || runPendingFlush.length === 0) return;
+  const batch = runPendingFlush.splice(0, runPendingFlush.length);
+  try {
+    const res = await upsertLedgerItems(batch);
+    runAddedCount += res.newlyAddedCount;
+    runAddedVbucks += res.newlyAddedVbucks;
+    await refreshLedgerStrip();
+  } catch (_) {
+    // non-fatal
+  }
+}
+
+function scheduleLedgerFlush() {
+  if (currentRunDryRun || runFlushTimer) return;
+  runFlushTimer = setTimeout(() => {
+    runFlushTimer = null;
+    flushPendingLedger();
+  }, 250);
+}
+
+async function finalizeRunLedger(meta = null) {
+  if (currentRunDryRun || runRecorded || claimedLog.length === 0) return;
+  runRecorded = true;
+  await flushPendingLedger();
+  const claimedCount =
+    meta?.claimedCount ?? claimedLog.filter((x) => x.status === 'claimed').length;
+  const viaBundleCount =
+    meta?.viaBundleCount ?? claimedLog.filter((x) => x.status === 'viaBundle').length;
+  const durationSec =
+    meta?.durationSec ?? (runStartTs ? (performance.now() - runStartTs) / 1000 : 0);
+  try {
+    await recordClaimRun(claimedLog, {
+      claimedCount,
+      viaBundleCount,
+      newlyAddedCount: runAddedCount,
+      vbucksSaved: runAddedVbucks,
+      durationSec,
+    });
+    await refreshLedgerStrip();
+  } catch (_) {
+    // non-fatal
+  }
+}
 
 const t = () => I18N[lang];
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -369,6 +425,7 @@ function applyLang() {
     const key = node.dataset.i18n;
     if (typeof t()[key] === 'string') node.textContent = t()[key];
   });
+  if (isModalMode || activeTabId != null) setConn(t().connConnected, 'ok');
   if (lastInspection && !els.stagePick.hidden) renderPicker();
   refreshLedgerStrip();
 }
@@ -739,7 +796,7 @@ function handleClaimEvent(ev) {
         updateProgressBar();
         // Only record genuinely newly acquired items (`claimed` and `viaBundle`), never pre-owned `alreadyOwned`.
         if (ev.status === 'claimed' || ev.status === 'viaBundle') {
-          claimedLog.push({
+          const entry = {
             title: ev.title,
             offerId: ev.offerId,
             status: ev.status,
@@ -750,7 +807,12 @@ function handleClaimEvent(ev) {
             imageUrl: meta?.imageUrl || null,
             color1: meta?.color1 || null,
             color2: meta?.color2 || null,
-          });
+          };
+          claimedLog.push(entry);
+          if (!currentRunDryRun) {
+            runPendingFlush.push(entry);
+            scheduleLedgerFlush();
+          }
         }
       }
       break;
@@ -779,13 +841,11 @@ function renderVictory(report) {
   els.btnTryAgain.hidden = !(report.stopped || report.failed?.length);
 
   if (!report.dryRun && claimedLog.length > 0) {
-    recordClaimRun(claimedLog, {
+    finalizeRunLedger({
       claimedCount: report.claimed,
-      viaBundleCount: report.viaBundle + report.alreadyOwned,
+      viaBundleCount: report.viaBundle,
       durationSec: sec,
-    })
-      .then(refreshLedgerStrip)
-      .catch(() => {});
+    });
   }
 
   if (report.dryRun) {
@@ -964,6 +1024,15 @@ async function startClaim(dryRun) {
   if (!wasmReady || isRunning) return;
   isRunning = true;
   claimedLog = [];
+  currentRunDryRun = Boolean(dryRun);
+  runPendingFlush = [];
+  if (runFlushTimer) {
+    clearTimeout(runFlushTimer);
+    runFlushTimer = null;
+  }
+  runAddedCount = 0;
+  runAddedVbucks = 0;
+  runRecorded = false;
   runStartTs = performance.now();
   els.settingsDrawer.hidden = true;
   els.btnRefresh.disabled = true;
@@ -999,12 +1068,14 @@ async function startClaim(dryRun) {
   try {
     await run_claim(session, config, makeTransportRequest, sleep, handleClaimEvent);
   } catch (err) {
+    await finalizeRunLedger();
     els.theaterStatus.textContent = String(err?.message || err);
     els.btnStop.hidden = true;
     els.btnTryAgain.hidden = false;
     els.btnBackPicker.hidden = false;
     els.btnDone.hidden = false;
   } finally {
+    await flushPendingLedger();
     isRunning = false;
     els.btnRefresh.disabled = false;
   }
@@ -1026,8 +1097,11 @@ els.btnLang.addEventListener('click', () => {
 
 els.btnRefresh.addEventListener('click', () => refreshState(true));
 els.btnRetryScan.addEventListener('click', () => refreshState(true));
-els.btnCloseModal.addEventListener('click', () => {
-  if (isRunning) session?.stop();
+els.btnCloseModal.addEventListener('click', async () => {
+  if (isRunning) {
+    session?.stop();
+    await finalizeRunLedger();
+  }
   closeModalOrNothing(false);
 });
 
@@ -1084,8 +1158,21 @@ els.btnDone.addEventListener('click', () => closeModalOrNothing(true));
 
 els.btnStop.addEventListener('click', () => {
   session?.stop();
+  flushPendingLedger();
   els.theaterStatus.textContent = t().stopping;
   els.btnStop.disabled = true;
+});
+
+window.addEventListener('pagehide', () => {
+  if (claimedLog.length > 0 && !currentRunDryRun) {
+    finalizeRunLedger();
+  }
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden' && runPendingFlush.length > 0 && !currentRunDryRun) {
+    flushPendingLedger();
+  }
 });
 
 document.addEventListener('keydown', (e) => {

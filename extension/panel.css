@@ -18,6 +18,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 
 html, body {
   margin: 0;
@@ -725,22 +726,24 @@ body.is-modal .shell {
   overflow-y: auto;
   display: grid;
   grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-auto-rows: 66px;
   gap: 7px;
   align-content: start;
   padding: 4px 4px 8px 2px;
 }
 
 @media (max-width: 500px) {
-  .tile-wall { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .tile-wall { grid-template-columns: repeat(5, minmax(0, 1fr)); grid-auto-rows: 58px; }
 }
 
 @media (max-width: 360px) {
-  .tile-wall { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .tile-wall { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 56px; }
 }
 
 .tile {
   position: relative;
-  aspect-ratio: 1 / 1;
+  width: 100%;
+  height: 100%;
   border-radius: 10px;
   overflow: hidden;
   background: rgba(255, 255, 255, 0.06);

@@ -63,31 +63,35 @@ export async function saveLedger(ledger) {
   }
 }
 
-export async function clearLedger() {
-  const fresh = emptyLedger();
-  await saveLedger(fresh);
-  return fresh;
+// Serializes all storage read-modify-write mutations so rapid incremental flushes
+// during batch claiming never race or overwrite each other.
+let writeQueue = Promise.resolve();
+function enqueueWrite(task) {
+  const next = writeQueue.then(task, task);
+  writeQueue = next.catch(() => {});
+  return next;
 }
 
-export async function removeLedgerItem(offerId) {
-  const ledger = await loadLedger();
-  if (ledger.items && Object.prototype.hasOwnProperty.call(ledger.items, offerId)) {
-    delete ledger.items[offerId];
-    await saveLedger(ledger);
-  }
-  return ledger;
+export function clearLedger() {
+  return enqueueWrite(async () => {
+    const fresh = emptyLedger();
+    await saveLedger(fresh);
+    return fresh;
+  });
 }
 
-/**
- * Records claimed/viaBundle items from a run into the persistent ledger.
- * Returns { ledger, newlyAddedCount, newlyAddedVbucks }.
- */
-export async function recordClaimRun(entries, runMeta = null) {
-  const ledger = await loadLedger();
-  const now = new Date();
-  const iso = now.toISOString();
-  const dateKey = localDateKey(now);
+export function removeLedgerItem(offerId) {
+  return enqueueWrite(async () => {
+    const ledger = await loadLedger();
+    if (ledger.items && Object.prototype.hasOwnProperty.call(ledger.items, offerId)) {
+      delete ledger.items[offerId];
+      await saveLedger(ledger);
+    }
+    return ledger;
+  });
+}
 
+function mergeEntriesIntoLedger(ledger, entries, iso, dateKey) {
   let newlyAddedCount = 0;
   let newlyAddedVbucks = 0;
 
@@ -124,21 +128,69 @@ export async function recordClaimRun(entries, runMeta = null) {
     }
   }
 
-  if (runMeta && (newlyAddedCount > 0 || (runMeta.claimedCount || 0) > 0)) {
-    ledger.runs.push({
-      id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      timestamp: iso,
-      dateKey,
-      claimedCount: runMeta.claimedCount || 0,
-      viaBundleCount: runMeta.viaBundleCount || 0,
-      newlyAddedCount,
-      vbucksSaved: newlyAddedVbucks,
-      durationSec: Math.round((runMeta.durationSec || 0) * 10) / 10,
-    });
-  }
+  return { newlyAddedCount, newlyAddedVbucks };
+}
 
-  await saveLedger(ledger);
-  return { ledger, newlyAddedCount, newlyAddedVbucks };
+/**
+ * Incrementally persists newly claimed items to local storage during an active run
+ * so stopping mid-run or closing the modal never loses already-claimed items.
+ */
+export function upsertLedgerItems(entries) {
+  return enqueueWrite(async () => {
+    const ledger = await loadLedger();
+    const now = new Date();
+    const { newlyAddedCount, newlyAddedVbucks } = mergeEntriesIntoLedger(
+      ledger,
+      entries,
+      now.toISOString(),
+      localDateKey(now)
+    );
+    if ((entries?.length || 0) > 0) {
+      await saveLedger(ledger);
+    }
+    return { ledger, newlyAddedCount, newlyAddedVbucks };
+  });
+}
+
+/**
+ * Records claimed/viaBundle items and run summary metadata into the persistent ledger.
+ * Safe to call after incremental `upsertLedgerItems` calls — pass cumulative
+ * `runMeta.newlyAddedCount` / `runMeta.vbucksSaved` if items were already flushed.
+ * Returns { ledger, newlyAddedCount, newlyAddedVbucks }.
+ */
+export function recordClaimRun(entries, runMeta = null) {
+  return enqueueWrite(async () => {
+    const ledger = await loadLedger();
+    const now = new Date();
+    const iso = now.toISOString();
+    const dateKey = localDateKey(now);
+
+    const { newlyAddedCount, newlyAddedVbucks } = mergeEntriesIntoLedger(
+      ledger,
+      entries,
+      iso,
+      dateKey
+    );
+
+    const totalRunAdded = newlyAddedCount + (Number(runMeta?.newlyAddedCount) || 0);
+    const totalRunVbucks = newlyAddedVbucks + (Number(runMeta?.vbucksSaved) || 0);
+
+    if (runMeta && (totalRunAdded > 0 || (runMeta.claimedCount || 0) > 0 || (runMeta.viaBundleCount || 0) > 0)) {
+      ledger.runs.push({
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        timestamp: iso,
+        dateKey,
+        claimedCount: runMeta.claimedCount || 0,
+        viaBundleCount: runMeta.viaBundleCount || 0,
+        newlyAddedCount: totalRunAdded,
+        vbucksSaved: totalRunVbucks,
+        durationSec: Math.round((runMeta.durationSec || 0) * 10) / 10,
+      });
+    }
+
+    await saveLedger(ledger);
+    return { ledger, newlyAddedCount: totalRunAdded, newlyAddedVbucks: totalRunVbucks };
+  });
 }
 
 /**
